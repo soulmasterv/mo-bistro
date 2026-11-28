@@ -1,3 +1,4 @@
+import { rejectCrossOrigin } from "@/lib/guest-api-security";
 import { getPostgres } from "@/lib/postgres-db";
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
@@ -32,10 +33,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
-    return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
-  }
+  const originError = rejectCrossOrigin(request);
+  if (originError) return originError;
 
   const body = await request.json().catch(() => null);
 

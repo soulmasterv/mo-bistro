@@ -1,3 +1,4 @@
+import { rejectCrossOrigin } from "@/lib/guest-api-security";
 import { testEnvironmentAllowed } from "@/lib/test-environment";
 import { getPostgres } from "@/lib/postgres-db";
 import { NextResponse } from "next/server";
@@ -13,10 +14,8 @@ export async function POST(request: Request) {
   }
 
 
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
-    return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
-  }
+  const originError = rejectCrossOrigin(request);
+  if (originError) return originError;
 
   const body = await request.json().catch(() => null);
 

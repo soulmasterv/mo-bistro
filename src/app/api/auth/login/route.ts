@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { loginPostgres } from "@/lib/login-postgres";
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
@@ -153,7 +154,7 @@ export async function POST(request: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    console.error("Login error:", error);
+    console.error("Login error:", databaseErrorCode(error) ?? "unavailable");
     return response("Unable to log in.", 500);
   }
 }

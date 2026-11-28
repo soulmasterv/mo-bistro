@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { createBookingPostgres } from "@/lib/booking-creation";
 import { confirmationRequired } from "@/lib/confirmation-policy";
 import { isAllowedQROrigin } from "@/lib/qr-origin";
@@ -243,7 +244,7 @@ export async function POST(request: Request) {
       },
     );
   } catch (error) {
-    console.error("Guest registration error:", error);
+    console.error("Guest registration error:", databaseErrorCode(error) ?? "unavailable");
 
     return NextResponse.json(
       { error: "Unable to join the waitlist right now." },

@@ -68,3 +68,7 @@ Keep the current operational record available while validating a release. On dat
 Keep `WHATSAPP_MODE=test` and `WHATSAPP_ALLOW_LIVE_SEND=false` during stabilization. See `docs/whatsapp-customer-window.md`, `docs/whatsapp-preview-test.md` and `docs/whatsapp-notifications.md` for provider, consent, QStash and configuration requirements. Do not run the dispatcher, migration or live provider tests merely because the feature is built.
 
 See `docs/stabilization-handoff.md` for delivered changes, unresolved validation and a safe Co-work task prompt.
+
+## Study the project
+
+Start with the [five-document handbook](docs/handbook/README.md). It explains product behaviour, architecture/Floorplan, databases, deployment and testing, and distinguishes Pilot from Advanced.

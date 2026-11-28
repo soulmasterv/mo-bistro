@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { NextResponse } from "next/server";
 import { currentStaff } from "@/lib/staff-auth";
 import { rejectCrossOrigin } from "@/lib/guest-api-security";
@@ -52,7 +53,7 @@ export async function GET() {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
-    console.error("Table view mode lookup failed:", error);
+    console.error("Table view mode lookup failed:", databaseErrorCode(error) ?? "unavailable");
 
     return NextResponse.json(
       { error: "Unable to load table view mode" },
@@ -139,7 +140,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ mode: body.mode });
   } catch (error) {
-    console.error("Table view mode update failed:", error);
+    console.error("Table view mode update failed:", databaseErrorCode(error) ?? "unavailable");
 
     return NextResponse.json(
       { error: "Unable to save table view mode" },
