@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { rejectCrossOrigin } from "@/lib/guest-api-security";
 import "server-only";
 
@@ -181,7 +182,7 @@ export async function POST(request: Request) {
       }
     );
   } catch (error) {
-    console.error("PIN login error:", error);
+    console.error("PIN login error:", databaseErrorCode(error) ?? "unavailable");
 
     return fail("Unable to log in.", 500);
   }

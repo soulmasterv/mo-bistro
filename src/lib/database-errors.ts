@@ -1,6 +1,6 @@
 /** PostgreSQL SQLSTATE only: never return SQL, parameters or connection details. */
 export function databaseErrorCode(error: unknown): string | undefined {
-  if (error && typeof error === "object" && "code" in error && typeof error.code === "string") {
+  if (error && typeof error === "object" && "code" in error && typeof error.code === "string" && /^[A-Z0-9]{5}$/.test(error.code)) {
     return error.code;
   }
 }

@@ -281,9 +281,13 @@ export function csv(rows: Record<string, unknown>[]) {
     "notification_outcomes",
     "notification_history",
   ];
+  const safeCell = (v: unknown) => {
+    const text = String(v instanceof Date ? v.toISOString() : (v ?? ""));
+    return /^[\s\uFEFF]*[=+@-]/u.test(text) || /^[\t\r\n]/u.test(text) ? "'" + text : text;
+  };
   const value = (v: unknown) =>
     '"' +
-    String(v instanceof Date ? v.toISOString() : (v ?? "")).replaceAll(
+    safeCell(v).replaceAll(
       '"',
       '""',
     ) +

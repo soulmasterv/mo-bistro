@@ -121,7 +121,7 @@ export default function StaffAccountManager() {
       <form onSubmit={submit} className="mt-6 grid gap-4">
         <label className="text-sm">Username<input required minLength={3} maxLength={32} pattern="[A-Za-z0-9_.-]+" autoComplete="off" value={username} onChange={e => setUsername(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#0D1218] p-4" placeholder="e.g. waiter1" /></label>
         <label className="text-sm">Role<select value={role} onChange={e => setRole(e.target.value as Role)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#0D1218] p-4"><option value="waiter">Waiter</option><option value="manager">Manager</option><option value="reception">Reception</option></select></label>
-        <label className="text-sm">Password<input required type="password" minLength={4} maxLength={256} autoComplete="new-password" value={credential} onChange={e => setCredential(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#0D1218] p-4" placeholder="Employee password" /></label>
+        <label className="text-sm">Password<input required type="password" minLength={12} maxLength={256} autoComplete="new-password" value={credential} onChange={e => setCredential(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#0D1218] p-4" placeholder="At least 12 characters" /></label>
         {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
         {message && <p role="status" className="text-sm text-emerald-300">{message}</p>}
         <button type="submit" disabled={busy} className="rounded-xl bg-[#C5A77B] p-4 font-semibold text-[#101820] disabled:opacity-50">{busy ? "Creating..." : "Create employee"}</button>

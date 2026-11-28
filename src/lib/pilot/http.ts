@@ -4,7 +4,8 @@ import { rejectCrossOrigin } from "@/lib/guest-api-security";
 import { PILOT_STAFF_USERNAME } from "./config";
 export async function pilotStaff() {
   const staff = await currentStaff();
-  return staff?.username.toLowerCase() === PILOT_STAFF_USERNAME
+  return staff && ["manager", "reception"].includes(staff.role) &&
+    staff.username.toLowerCase() === PILOT_STAFF_USERNAME
     ? null
     : Response.json({ error: "Sign in to Reception." }, { status: 401 });
 }

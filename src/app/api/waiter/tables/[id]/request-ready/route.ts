@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { NextResponse } from "next/server";
 import { currentStaff } from "@/lib/staff-auth";
 import { rejectCrossOrigin } from "@/lib/guest-api-security";
@@ -86,7 +87,7 @@ export async function POST(
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
-    console.error("Table request failed:", error);
+    console.error("Table request failed:", databaseErrorCode(error) ?? "unavailable");
 
     return NextResponse.json(
       { error: "Unable to submit table request" },

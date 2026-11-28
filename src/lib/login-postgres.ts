@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { rejectCrossOrigin } from "@/lib/guest-api-security";
 import { checkRateLimit } from "@/lib/api-rate-limit";
 import "server-only";
@@ -166,7 +167,7 @@ export async function loginPostgres(request: Request, parsedBody?: { username: s
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
-    console.error("PostgreSQL login error:", error);
+    console.error("PostgreSQL login error:", databaseErrorCode(error) ?? "unavailable");
     return response("Unable to log in.", 500);
   }
 }

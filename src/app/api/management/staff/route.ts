@@ -13,7 +13,7 @@ import {
 const createSchema = z.object({
   username: z.string().regex(/^[a-zA-Z0-9_.-]{3,32}$/),
   role: z.enum(["manager", "reception", "waiter"]),
-  credential: z.string().min(4).max(256),
+  credential: z.string().min(12).max(256),
 });
 
 export async function POST(request: Request) {
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Enter a valid username (3–32 letters, numbers, underscores, dots or hyphens), role and password (at least 4 characters)." },
+      { error: "Enter a valid username (3–32 letters, numbers, underscores, dots or hyphens), role and password (at least 12 characters)." },
       { status: 400 }
     );
   }
@@ -163,7 +163,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Staff activation update failed:", error);
+    console.error("Staff activation update failed:", databaseErrorCode(error) ?? "unavailable");
     return NextResponse.json(
       { error: "Unable to update staff account." },
       { status: 500 }

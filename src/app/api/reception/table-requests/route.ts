@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { NextResponse } from "next/server";
 import { currentStaff } from "@/lib/staff-auth";
 import { getPostgres } from "@/lib/postgres-db";
@@ -39,7 +40,7 @@ export async function GET() {
       headers: { "Cache-Control": "no-store" }
     });
   } catch (error) {
-    console.error("Failed to load table requests:", error);
+    console.error("Failed to load table requests:", databaseErrorCode(error) ?? "unavailable");
     return NextResponse.json(
       { error: "Unable to load requests" },
       { status: 503 }

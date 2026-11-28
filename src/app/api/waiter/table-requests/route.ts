@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { NextResponse } from "next/server";
 import { currentStaff } from "@/lib/staff-auth";
 import { getPostgres } from "@/lib/postgres-db";
@@ -37,7 +38,7 @@ export async function GET() {
       headers: { "Cache-Control": "no-store" }
     });
   } catch (error) {
-    console.error("Waiter request lookup failed:", error);
+    console.error("Waiter request lookup failed:", databaseErrorCode(error) ?? "unavailable");
     return NextResponse.json(
       { error: "Unable to load table requests" },
       { status: 503 }

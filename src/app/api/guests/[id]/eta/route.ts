@@ -1,3 +1,4 @@
+import { databaseErrorCode } from "@/lib/database-errors";
 import { hasGuestEtaColumn } from "@/lib/guest-eta-support";
 import { randomUUID } from "node:crypto";
 import { currentStaff } from "@/lib/staff-auth";
@@ -125,7 +126,7 @@ export async function PATCH(
       { status: existing.length ? 409 : 404 }
     );
   } catch (error) {
-    console.error("Unable to update guest ETA:", error);
+    console.error("Unable to update guest ETA:", databaseErrorCode(error) ?? "unavailable");
     return NextResponse.json(
       { error: "Unable to update ETA. Check that the migration has been applied." },
       { status: 503 }
