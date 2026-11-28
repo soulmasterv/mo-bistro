@@ -1,4 +1,5 @@
 "use client";
+import LoadingSkeleton from "@/components/loading-skeleton";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -212,7 +213,7 @@ export default function PilotStatus() {
               </p>
             )}
             {!party && !error && !updating && (
-              <p role="status">Loading your booking…</p>
+              <LoadingSkeleton kind="booking" label="Loading your booking" />
             )}
             {party && (
               <>

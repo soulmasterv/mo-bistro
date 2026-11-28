@@ -1,4 +1,5 @@
 "use client";
+import LoadingSkeleton from "@/components/loading-skeleton";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FilePenLine } from "lucide-react";
 import styles from "./guest-booking-editor.module.css";
@@ -67,7 +68,7 @@ export default function GuestBookingEditor({ guestId, disabled, onSaved, onBusyC
   return <details className={`queue-booking-details ${styles.editor}`}>
     <summary><span><FilePenLine size={16} aria-hidden="true" /> Staff notes &amp; booking</span><ChevronDown className="queue-details-chevron" size={17} aria-hidden="true" /></summary>
     <p className={styles.hint}>Notes are private to reception and managers. They are never shown to guests or included in WhatsApp messages.</p>
-    {!data && !error && <p role="status">Loading booking…</p>}
+    {!data && !error && <LoadingSkeleton kind="booking" label="Loading booking details" />}
     {error && <p role="alert" className="bistro-alert">{error}</p>}
     {values && <form onSubmit={save}>
       <fieldset disabled={disabled || saving || !!closed} className={styles.fields}>

@@ -1,4 +1,5 @@
 "use client";
+import LoadingSkeleton from "@/components/loading-skeleton";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
@@ -244,7 +245,7 @@ export default function PilotReception({
                   {error}
                 </p>
               )}
-              {!loaded && !error && <p role="status">Loading queue…</p>}
+              {!loaded && !error && <LoadingSkeleton kind="queue" label="Loading waitlist" />}
               {loaded && !visible.length && (
                 <div className={styles.receptionEmpty}>
                   <Users size={26} aria-hidden="true" />
