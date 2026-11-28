@@ -1,4 +1,5 @@
 "use client";
+import LoadingSkeleton from "@/components/loading-skeleton";
 import ReceptionGuestCard from "@/components/reception/guest-card";
 import { deriveReceptionQueue, type ReceptionGuest as Guest, type GuestAction as Action } from "@/lib/reception-queue";
 import {checkReception,receptionRead,refreshReception,watchReception} from "@/lib/reception-feed";
@@ -350,7 +351,7 @@ export default function Home() {
                   onToggleMenu={() => setOpenGuestMenu(current => current === guest.id ? null : guest.id)}
                 />
               ))}
-              {!guestsLoaded && <p role="status">{error ? "Waitlist unavailable. Please refresh." : "Loading waitlist…"}</p>}
+              {!guestsLoaded && (error ? <p role="status">Waitlist unavailable. Please refresh.</p> : <LoadingSkeleton kind="queue" label="Loading waitlist" />)}
               {guestsLoaded && filtered.length === 0 && (
                 <div className="bistro-empty">
                   <Users size={30} />

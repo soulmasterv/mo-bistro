@@ -1,4 +1,5 @@
 "use client";
+import LoadingSkeleton from "@/components/loading-skeleton";
 import { useConfirmation } from "@/components/confirmation-provider";
 import RestaurantWaitDisplay from "@/components/restaurant-wait-display";
 import WhatsappSubscription from "@/components/whatsapp-subscription";
@@ -154,7 +155,7 @@ function StatusContent() {
               </div>
             )}
             {loading && !data ? (
-              <p role="status">Loading your booking…</p>
+              <LoadingSkeleton kind="booking" label="Loading your booking" />
             ) : error && !data ? (
               <p role="alert">{error}</p>
             ) : data ? (
@@ -312,7 +313,7 @@ export default function StatusPage() {
     <Suspense
       fallback={
         <main className="guest-status-page">
-          <p role="status">Loading your booking…</p>
+          <LoadingSkeleton kind="booking" label="Loading your booking" />
         </main>
       }
     >
