@@ -52,7 +52,6 @@ async function qstashHealthy() {
     const keys: unknown = await response.json();
     if (!keys || typeof keys !== "object") return false;
     const data = keys as { current?: unknown; next?: unknown };
-    // Checking the returned keys catches stale Vercel signing-key values without exposing them.
     return data.current === currentKey && data.next === nextKey;
   } catch {
     return false;
@@ -62,14 +61,15 @@ async function qstashHealthy() {
 async function whatsappHealthy() {
   if (process.env.WHATSAPP_ENABLED !== "true") return "disabled" as const;
 
-  const token = usesKapso()
+  const kapso = usesKapso();
+  const token = kapso
     ? process.env.KAPSO_API_KEY
     : process.env.META_WHATSAPP_ACCESS_TOKEN;
   const phoneId = whatsappPhoneId();
   if (!token || !phoneId || !/^\d+$/.test(phoneId)) return false;
 
   try {
-    if (usesKapso()) {
+    if (kapso) {
       const response = await fetch(
         `https://api.kapso.ai/platform/v1/whatsapp/phone_numbers/${encodeURIComponent(phoneId)}/health`,
         {
@@ -90,9 +90,9 @@ async function whatsappHealthy() {
     if (!/^v\d+\.\d+$/.test(version || "")) return false;
     const url = new URL(`https://graph.facebook.com/${version}/${phoneId}`);
     url.searchParams.set("fields", "id,display_phone_number,verified_name");
-    url.searchParams.set("access_token", token);
     const response = await fetch(url, {
       method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(8_000),
