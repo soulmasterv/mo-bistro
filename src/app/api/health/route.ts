@@ -72,7 +72,7 @@ async function whatsappFailure(): Promise<"disabled" | string | null> {
     ? process.env.KAPSO_API_KEY
     : process.env.META_WHATSAPP_ACCESS_TOKEN;
   const phoneId = whatsappPhoneId();
-  if (!token || !phoneId || !/^\d+$/.test(phoneId)) return false;
+  if (!token || !phoneId || !/^\d+$/.test(phoneId)) return "missing_config";
 
   try {
     if (kapso) {
@@ -95,7 +95,7 @@ async function whatsappFailure(): Promise<"disabled" | string | null> {
     }
 
     const version = process.env.META_GRAPH_API_VERSION;
-    if (!/^v\d+\.\d+$/.test(version || "")) return false;
+    if (!/^v\d+\.\d+$/.test(version || "")) return "missing_api_version";
     const url = new URL(`https://graph.facebook.com/${version}/${phoneId}`);
     url.searchParams.set("fields", "id,display_phone_number,verified_name");
     const response = await fetch(url, {
