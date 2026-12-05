@@ -7,6 +7,7 @@ export function pilotPathAllowed(path: string) {
     return (
       path.startsWith("/api/pilot/") ||
       [
+        "/api/health",
         "/api/auth/login",
         "/api/auth/me",
         "/api/auth/logout",
