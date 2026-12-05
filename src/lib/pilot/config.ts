@@ -1,6 +1,5 @@
 // This branch is the pilot; no environment switch can reveal the old platform.
 export const PILOT_ORIGIN = "https://development.mo-bistro.labbing.space";
-export const PILOT_JOB_PATH = "/api/pilot/jobs";
 export const PILOT_STAFF_USERNAME = "omarmohsen";
 export function pilotPathAllowed(path: string) {
   if (path.startsWith("/api/"))

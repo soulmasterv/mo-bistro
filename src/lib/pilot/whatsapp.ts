@@ -1,8 +1,7 @@
 import "server-only";
-import { Receiver } from "@upstash/qstash";
 import { getPostgres } from "@/lib/postgres-db";
 
-import { PILOT_ORIGIN, PILOT_JOB_PATH } from "./config";
+import { PILOT_ORIGIN } from "./config";
 import { finalizePendingExits } from "@/lib/pilot/store";
 import {
   sendPilotText,
@@ -10,19 +9,6 @@ import {
 } from "@/lib/pilot/message-delivery";
 import { dispatchPilotBookingMessages } from "@/lib/pilot/booking-messages";
 
-export async function verifyPilotJob(raw: string, signature: string | null) {
-  const current = process.env.QSTASH_CURRENT_SIGNING_KEY,
-    next = process.env.QSTASH_NEXT_SIGNING_KEY;
-  if (!current || !next || !signature) return false;
-  try {
-    return await new Receiver({
-      currentSigningKey: current,
-      nextSigningKey: next,
-    }).verify({ signature, body: raw, url: PILOT_ORIGIN + PILOT_JOB_PATH });
-  } catch {
-    return false;
-  }
-}
 // Pilot Notify is immediate: do not wait for an external scheduling callback.
 // Leases avoid waste; the durable delivery claim remains the at-most-once boundary.
 export async function publishPilotCalls(partyId?: number) {
