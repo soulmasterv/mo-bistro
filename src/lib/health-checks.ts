@@ -5,12 +5,19 @@ import { usesKapso, whatsappPhoneId } from "@/lib/whatsapp/kapso";
 const headers = { "Cache-Control": "no-store, max-age=0" };
 type Component = "api" | "database" | "qstash" | "whatsapp";
 
-function result(component: Component, healthy: boolean, reason?: string, disabled = false) {
+function result(
+  component: Component,
+  healthy: boolean,
+  reason?: string,
+  disabled = false,
+  diagnostics?: Record<string, string>,
+) {
   return Response.json(
     {
       status: disabled ? "disabled" : healthy ? "ok" : "error",
       component,
       ...(reason ? { reason } : {}),
+      ...(diagnostics ? { diagnostics } : {}),
     },
     { status: healthy || disabled ? 200 : 503, headers },
   );
@@ -68,7 +75,11 @@ async function qstashFailure(): Promise<string | null> {
   }
 }
 
-async function whatsappFailure(): Promise<{ reason: string; disabled?: boolean } | null> {
+async function whatsappFailure(): Promise<{
+  reason: string;
+  disabled?: boolean;
+  diagnostics?: Record<string, string>;
+} | null> {
   if (process.env.WHATSAPP_ENABLED !== "true") {
     return { reason: "disabled_by_config", disabled: true };
   }
@@ -104,32 +115,45 @@ async function whatsappFailure(): Promise<{ reason: string; disabled?: boolean }
         "webhook_verified",
         "token_validity",
       ] as const;
-      const unhealthy = new Set(["degraded", "unhealthy", "error", "failed", "blocked", "limited", "invalid"]);
-      const failedChecks: string[] = [];
+      const safeStates = new Set([
+        "healthy", "degraded", "unhealthy", "error", "failed", "blocked", "limited",
+        "invalid", "available", "active", "connected", "verified", "valid", "subscribed",
+        "ok", "success", "passed", "warning", "unknown", "pending", "not_configured",
+        "not_subscribed", "not_verified", "not_connected", "unavailable", "inactive",
+        "disconnected", "rate_limited", "not_found", "expired",
+      ]);
+      const diagnostics: Record<string, string> = {};
+      const unhealthy = new Set(["degraded", "unhealthy", "error", "failed", "blocked", "limited", "invalid", "warning", "not_configured", "not_subscribed", "not_verified", "not_connected", "unavailable", "inactive", "disconnected", "rate_limited", "not_found", "expired"]);
       if (health.checks && typeof health.checks === "object") {
         const checks = health.checks as Record<string, unknown>;
         for (const name of knownChecks) {
+          if (!(name in checks)) continue;
           const value = checks[name];
-          const state = typeof value === "string"
+          const state = typeof value === "string" || typeof value === "boolean"
             ? value
             : value && typeof value === "object"
-              ? ((value as { status?: unknown; state?: unknown }).status ??
-                 (value as { state?: unknown }).state)
+              ? ((value as { status?: unknown; state?: unknown; result?: unknown }).status ??
+                 (value as { state?: unknown }).state ??
+                 (value as { result?: unknown }).result)
               : undefined;
-          if (typeof state === "string" && unhealthy.has(state.toLowerCase())) {
-            failedChecks.push(name);
-          } else if (state === false) {
-            failedChecks.push(name);
-          }
+          if (typeof state === "boolean") diagnostics[name] = state ? "ok" : "failed";
+          else if (typeof state === "string") {
+            const normalized = state.toLowerCase().replace(/[ -]+/g, "_");
+            diagnostics[name] = safeStates.has(normalized) ? normalized : "other";
+          } else diagnostics[name] = "unknown";
         }
       }
       const status = ["degraded", "unhealthy", "error"].includes(String(health.status))
         ? String(health.status)
         : "unknown";
+      const failedChecks = Object.entries(diagnostics)
+        .filter(([, state]) => unhealthy.has(state))
+        .map(([name]) => name);
       return {
         reason: failedChecks.length
           ? `provider_${status}:${failedChecks.join(",")}`
           : `provider_${status}`,
+        diagnostics: { provider_status: status, ...diagnostics },
       };
     }
 
