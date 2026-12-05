@@ -11,15 +11,16 @@ function result(
   reason?: string,
   disabled = false,
   diagnostics?: Record<string, string>,
+  degraded = false,
 ) {
   return Response.json(
     {
-      status: disabled ? "disabled" : healthy ? "ok" : "error",
+      status: disabled ? "disabled" : degraded ? "degraded" : healthy ? "ok" : "error",
       component,
       ...(reason ? { reason } : {}),
       ...(diagnostics ? { diagnostics } : {}),
     },
-    { status: healthy || disabled ? 200 : 503, headers },
+    { status: healthy || disabled || degraded ? 200 : 503, headers },
   );
 }
 
@@ -79,6 +80,7 @@ async function whatsappFailure(): Promise<{
   reason: string;
   disabled?: boolean;
   diagnostics?: Record<string, string>;
+  degraded?: boolean;
 } | null> {
   if (process.env.WHATSAPP_ENABLED !== "true") {
     return { reason: "disabled_by_config", disabled: true };
@@ -152,11 +154,20 @@ async function whatsappFailure(): Promise<{
       const failedChecks = Object.entries(diagnostics)
         .filter(([, state]) => unhealthy.has(state))
         .map(([name]) => name);
+      const expectedMessagingLimit =
+        status === "degraded" &&
+        diagnostics.messaging_health === "limited" &&
+        diagnostics.phone_number_access === "ok" &&
+        diagnostics.webhook_subscription === "ok" &&
+        diagnostics.webhook_verified === "ok" &&
+        failedChecks.length === 1 &&
+        failedChecks[0] === "messaging_health";
       return {
         reason: failedChecks.length
           ? `provider_${status}:${failedChecks.join(",")}`
           : `provider_${status}`,
         diagnostics: { provider_status: status, ...diagnostics },
+        degraded: expectedMessagingLimit,
       };
     }
 
@@ -191,10 +202,11 @@ export async function healthResponse(check: string) {
     const failure = await whatsappFailure();
     return result(
       "whatsapp",
-      failure === null || failure.disabled === true,
+      failure === null || failure.disabled === true || failure.degraded === true,
       failure?.reason,
       failure?.disabled === true,
       failure?.diagnostics,
+      failure?.degraded === true,
     );
   }
   return Response.json(
