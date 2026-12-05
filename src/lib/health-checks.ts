@@ -29,7 +29,11 @@ async function qstashFailure(): Promise<string | null> {
   const token = process.env.QSTASH_TOKEN;
   const currentKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
   const nextKey = process.env.QSTASH_NEXT_SIGNING_KEY;
-  if (!token || !currentKey || !nextKey) return "missing_config";
+  const missing: string[] = [];
+  if (!token) missing.push("QSTASH_TOKEN");
+  if (!currentKey) missing.push("QSTASH_CURRENT_SIGNING_KEY");
+  if (!nextKey) missing.push("QSTASH_NEXT_SIGNING_KEY");
+  if (missing.length) return `missing_config:${missing.join(",")}`;
 
   let base: URL;
   try {
@@ -91,9 +95,42 @@ async function whatsappFailure(): Promise<{ reason: string; disabled?: boolean }
       if (!response.ok) return { reason: `provider_http_${response.status}` };
       const data: unknown = await response.json();
       if (!data || typeof data !== "object") return { reason: "invalid_response" };
-      return (data as { status?: unknown }).status === "healthy"
-        ? null
-        : { reason: "provider_unhealthy" };
+      const health = data as { status?: unknown; checks?: unknown };
+      if (health.status === "healthy") return null;
+      const knownChecks = [
+        "phone_number_access",
+        "messaging_health",
+        "webhook_subscription",
+        "webhook_verified",
+        "token_validity",
+      ] as const;
+      const unhealthy = new Set(["degraded", "unhealthy", "error", "failed", "blocked", "limited", "invalid"]);
+      const failedChecks: string[] = [];
+      if (health.checks && typeof health.checks === "object") {
+        const checks = health.checks as Record<string, unknown>;
+        for (const name of knownChecks) {
+          const value = checks[name];
+          const state = typeof value === "string"
+            ? value
+            : value && typeof value === "object"
+              ? ((value as { status?: unknown; state?: unknown }).status ??
+                 (value as { state?: unknown }).state)
+              : undefined;
+          if (typeof state === "string" && unhealthy.has(state.toLowerCase())) {
+            failedChecks.push(name);
+          } else if (state === false) {
+            failedChecks.push(name);
+          }
+        }
+      }
+      const status = ["degraded", "unhealthy", "error"].includes(String(health.status))
+        ? String(health.status)
+        : "unknown";
+      return {
+        reason: failedChecks.length
+          ? `provider_${status}:${failedChecks.join(",")}`
+          : `provider_${status}`,
+      };
     }
 
     const version = process.env.META_GRAPH_API_VERSION;
