@@ -3,7 +3,7 @@ import { getPostgres } from "@/lib/postgres-db";
 import { usesKapso, whatsappPhoneId } from "@/lib/whatsapp/kapso";
 
 const headers = { "Cache-Control": "no-store, max-age=0" };
-type Component = "api" | "database" | "qstash" | "whatsapp";
+type Component = "api" | "database" | "whatsapp";
 
 function result(
   component: Component,
@@ -30,49 +30,6 @@ async function databaseFailure(): Promise<string | null> {
     return null;
   } catch {
     return "database_unreachable";
-  }
-}
-
-async function qstashFailure(): Promise<string | null> {
-  const token = process.env.QSTASH_TOKEN;
-  const currentKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
-  const nextKey = process.env.QSTASH_NEXT_SIGNING_KEY;
-  const missing: string[] = [];
-  if (!token) missing.push("QSTASH_TOKEN");
-  if (!currentKey) missing.push("QSTASH_CURRENT_SIGNING_KEY");
-  if (!nextKey) missing.push("QSTASH_NEXT_SIGNING_KEY");
-  if (missing.length) return `missing_config:${missing.join(",")}`;
-
-  let base: URL;
-  try {
-    base = new URL(process.env.QSTASH_URL || "https://qstash.upstash.io");
-    if (
-      base.protocol !== "https:" ||
-      !/^qstash(?:-[a-z0-9-]+)?\.upstash\.io$/.test(base.hostname) ||
-      base.username || base.password || base.port || base.search || base.hash ||
-      base.pathname !== "/"
-    ) return "invalid_url";
-  } catch {
-    return "invalid_url";
-  }
-
-  try {
-    const response = await fetch(`${base.origin}/v2/keys`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (!response.ok) return `qstash_http_${response.status}`;
-    const keys: unknown = await response.json();
-    if (!keys || typeof keys !== "object") return "invalid_response";
-    const data = keys as { current?: unknown; next?: unknown };
-    return data.current === currentKey && data.next === nextKey
-      ? null
-      : "signing_keys_mismatch";
-  } catch {
-    return "provider_unreachable";
   }
 }
 
@@ -193,10 +150,6 @@ export async function healthResponse(check: string) {
   if (check === "database") {
     const reason = await databaseFailure();
     return result("database", reason === null, reason ?? undefined);
-  }
-  if (check === "qstash") {
-    const reason = await qstashFailure();
-    return result("qstash", reason === null, reason ?? undefined);
   }
   if (check === "whatsapp") {
     const failure = await whatsappFailure();
