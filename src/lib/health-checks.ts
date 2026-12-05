@@ -110,6 +110,7 @@ async function whatsappFailure(): Promise<{
       if (health.status === "healthy") return null;
       const knownChecks = [
         "phone_number_access",
+        "token_validity",
         "messaging_health",
         "webhook_subscription",
         "webhook_verified",
@@ -132,7 +133,9 @@ async function whatsappFailure(): Promise<{
           const state = typeof value === "string" || typeof value === "boolean"
             ? value
             : value && typeof value === "object"
-              ? ((value as { status?: unknown; state?: unknown; result?: unknown }).status ??
+              ? ((value as { overall_status?: unknown; passed?: unknown; status?: unknown; state?: unknown; result?: unknown }).overall_status ??
+                 (value as { passed?: unknown }).passed ??
+                 (value as { status?: unknown }).status ??
                  (value as { state?: unknown }).state ??
                  (value as { result?: unknown }).result)
               : undefined;
