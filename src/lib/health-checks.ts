@@ -191,6 +191,7 @@ export async function healthResponse(check: string) {
       failure === null || failure.disabled === true,
       failure?.reason,
       failure?.disabled === true,
+      failure?.diagnostics,
     );
   }
   return Response.json(
