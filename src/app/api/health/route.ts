@@ -5,9 +5,13 @@ export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "no-store, max-age=0" };
 type Component = "api" | "database" | "qstash" | "whatsapp";
-function result(component: Component, healthy: boolean, disabled = false) {
+function result(component: Component, healthy: boolean, disabled = false, reason?: string) {
   return Response.json(
-    { status: disabled ? "disabled" : healthy ? "ok" : "error", component },
+    {
+      status: disabled ? "disabled" : healthy ? "ok" : "error",
+      component,
+      ...(reason ? { reason } : {}),
+    },
     { status: healthy || disabled ? 200 : 503, headers },
   );
 }
@@ -21,11 +25,11 @@ async function databaseHealthy() {
   }
 }
 
-async function qstashHealthy() {
+async function qstashFailure(): Promise<string | null> {
   const token = process.env.QSTASH_TOKEN;
   const currentKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
   const nextKey = process.env.QSTASH_NEXT_SIGNING_KEY;
-  if (!token || !currentKey || !nextKey) return false;
+  if (!token || !currentKey || !nextKey) return "missing_config";
 
   let base: URL;
   try {
@@ -35,9 +39,9 @@ async function qstashHealthy() {
       !/^qstash(?:-[a-z0-9-]+)?\.upstash\.io$/.test(base.hostname) ||
       base.username || base.password || base.port || base.search || base.hash ||
       base.pathname !== "/"
-    ) return false;
+    ) return "invalid_url";
   } catch {
-    return false;
+    return "invalid_url";
   }
 
   try {
@@ -48,18 +52,20 @@ async function qstashHealthy() {
       redirect: "error",
       signal: AbortSignal.timeout(8_000),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return `qstash_http_${response.status}`;
     const keys: unknown = await response.json();
-    if (!keys || typeof keys !== "object") return false;
+    if (!keys || typeof keys !== "object") return "invalid_response";
     const data = keys as { current?: unknown; next?: unknown };
-    return data.current === currentKey && data.next === nextKey;
+    return data.current === currentKey && data.next === nextKey
+      ? null
+      : "signing_keys_mismatch";
   } catch {
-    return false;
+    return "provider_unreachable";
   }
 }
 
-async function whatsappHealthy() {
-  if (process.env.WHATSAPP_ENABLED !== "true") return "disabled" as const;
+async function whatsappFailure(): Promise<"disabled" | string | null> {
+  if (process.env.WHATSAPP_ENABLED !== "true") return "disabled";
 
   const kapso = usesKapso();
   const token = kapso
@@ -80,10 +86,12 @@ async function whatsappHealthy() {
           signal: AbortSignal.timeout(8_000),
         },
       );
-      if (!response.ok) return false;
+      if (!response.ok) return `provider_http_${response.status}`;
       const data: unknown = await response.json();
-      return !!data && typeof data === "object" &&
-        (data as { status?: unknown }).status === "healthy";
+      if (!data || typeof data !== "object") return "invalid_response";
+      return (data as { status?: unknown }).status === "healthy"
+        ? null
+        : "provider_unhealthy";
     }
 
     const version = process.env.META_GRAPH_API_VERSION;
@@ -97,9 +105,9 @@ async function whatsappHealthy() {
       redirect: "error",
       signal: AbortSignal.timeout(8_000),
     });
-    return response.ok;
+    return response.ok ? null : `provider_http_${response.status}`;
   } catch {
-    return false;
+    return "provider_unreachable";
   }
 }
 
@@ -107,12 +115,15 @@ export async function GET(request: Request) {
   const check = new URL(request.url).searchParams.get("check") || "api";
   if (check === "api") return result("api", true);
   if (check === "database") return result("database", await databaseHealthy());
-  if (check === "qstash") return result("qstash", await qstashHealthy());
+  if (check === "qstash") {
+    const reason = await qstashFailure();
+    return result("qstash", reason === null, false, reason ?? undefined);
+  }
   if (check === "whatsapp") {
-    const healthy = await whatsappHealthy();
-    return healthy === "disabled"
-      ? result("whatsapp", true, true)
-      : result("whatsapp", healthy);
+    const reason = await whatsappFailure();
+    return reason === "disabled"
+      ? result("whatsapp", true, true, "disabled_by_config")
+      : result("whatsapp", reason === null, false, reason ?? undefined);
   }
   return Response.json(
     { status: "error", component: "api" },
