@@ -1,3 +1,5 @@
+> **SUPERSEDED — DO NOT EXECUTE.** Restaurant licensing and its grace/suspension workflow have been retired. This document is retained only as a historical record. Do not run its SQL, deploy its described UI/API, or follow its activation steps.
+
 # Preview suspension UI and 24-hour grace rollout
 
 Prepared only. No Preview/Production migration, environment edit, license action or message send was performed for this change.
