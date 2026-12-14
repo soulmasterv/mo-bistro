@@ -1,3 +1,5 @@
+> **Stabilization note:** Retired feature migrations are historical only; do not apply them.
+
 # Mo Bistro
 
 A single-restaurant waitlist and seating website: guest registration/tracking, Reception, Waiter, Management, Indoor/Outdoor inventory and optional WhatsApp notifications.
