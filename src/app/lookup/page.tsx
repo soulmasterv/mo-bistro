@@ -4,6 +4,7 @@ import Link from "next/link";
 export default function LookupPage() {
   const [phone, setPhone] = useState("");
   const [active, setActive] = useState<boolean | null>(null);
+  const [bookingStatus, setBookingStatus] = useState<"waiting" | "called" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
@@ -12,6 +13,7 @@ export default function LookupPage() {
     setBusy(true);
     setError("");
     setActive(null);
+    setBookingStatus(null);
     try {
       const response = await fetch("/api/lookup", {
         method: "POST",
@@ -22,6 +24,7 @@ export default function LookupPage() {
       const data = await response.json();
       if (!response.ok) throw Error(data.error || "Unable to check booking.");
       setActive(data.active === true);
+      setBookingStatus(data.status === "waiting" || data.status === "called" ? data.status : null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to check booking.");
     } finally {
@@ -36,8 +39,7 @@ export default function LookupPage() {
         </Link>
         <h1 className="mt-6 text-2xl font-semibold">Check my registration</h1>
         <p className="mt-3 text-sm text-[#77716A]">
-          Enter your mobile number. Your private tracking link shows your
-          booking details.
+          Enter your mobile number. Your private tracking link shows your booking details.
         </p>
         <form className="mt-6 space-y-4" onSubmit={submit}>
           <label className="block text-sm">
@@ -70,16 +72,20 @@ export default function LookupPage() {
         )}
         {active !== null && (
           <div role="status" className="mt-6 rounded-xl bg-[#F7F4EE] p-5">
-            <p className="font-medium">
-              {active
-                ? "An active registration was found"
-                : "No active registration found"}
-            </p>
-            <p className="mt-2 text-sm">
-              {active
-                ? "Use your private tracking link, or ask reception for help. Booking details are kept private."
-                : "Check your number or ask reception for help."}
-            </p>
+            {active ? (
+              <>
+                <p className="font-medium">Booking status</p>
+                <p className="mt-2 text-lg font-semibold">
+                  {bookingStatus === "called" ? "Reception has called you" : "Waiting"}
+                </p>
+                <p className="mt-2 text-sm">This is a view-only status preview.</p>
+              </>
+            ) : (
+              <>
+                <p className="font-medium">No active registration found</p>
+                <p className="mt-2 text-sm">Check your number or ask reception for help.</p>
+              </>
+            )}
           </div>
         )}
       </div>
