@@ -4,7 +4,7 @@
 
 ## Implemented
 
-- The real concurrency harness now applies all six README core migrations in their documented order, byte-for-byte, to public. No migration file was changed and no replacement table DDL is synthesized.
+- The real concurrency harness now applies all five README core migrations in their documented order, byte-for-byte, to public. No migration file was changed and no replacement table DDL is synthesized.
 - Local target validation precedes PostgreSQL client construction and any SQL: explicit synthetic-write acknowledgement, mo_bistro_qa_* database name, matching host, explicit credentials, single host, allowed TLS options, and application URL/pooled-host exclusion.
 - Driver options explicitly pin host, port, database, user, password and public search path. Remote TLS verifies certificates/hostname. Connection URL query overrides cannot change the destination/session path, and PG* environment defaults are not used to select connection identity.
 - A reserved connection verifies database/role/schema/search path/backend identity and writable-primary state. Bootstrap takes a session advisory lock and refuses existing non-system relations, routines, custom types or extra user schemas before DDL. Each migration verifies the same backend identity again.
@@ -23,7 +23,7 @@
 | New bootstrap/migration tests | 9 pass: target refusal, authorization, identity, emptiness, exact sequence, failure handling, changed backend, altered order, and migration-backed embedded fixtures/serial seating |
 | Real PostgreSQL suite | NOT EXECUTED; deliberately excluded from the offline command so no configured target can accidentally run |
 
-The embedded test applies the unmodified six-migration sequence to an empty in-memory PGlite engine. It validates core ETA/seating columns, migration-created pools, non-default actor/table identity sequences, named seating/release/request cancellation and Simple Mode seating/release. It does not prove remote PostgreSQL locks or concurrent transactions.
+The embedded test applies the unmodified five-migration sequence to an empty in-memory PGlite engine. It validates core ETA/seating columns, migration-created pools, non-default actor/table identity sequences, named seating/release/request cancellation and Simple Mode seating/release. It does not prove remote PostgreSQL locks or concurrent transactions.
 
 Evidence logs: outputs/migration-backed-harness-20261013/offline-tests-final.log, typescript.log and lint.log, outside the checkout. Initial seven-test and full 132-assertion runs were expanded with two further guard cases; the final 134-assertion run passed.
 
