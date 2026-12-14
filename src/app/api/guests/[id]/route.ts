@@ -1,6 +1,5 @@
 import { getPostgres } from "@/lib/postgres-db";
 import { currentStaff } from "@/lib/staff-auth";
-import { setActivityActor } from "@/lib/staff-activity";
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { z } from "zod";
@@ -74,7 +73,6 @@ export async function PATCH(
     const allowed = permitted[action];
     const actor = await currentStaff();
     const updated = await sql.begin(async tx => {
-      await setActivityActor(tx, actor?.id);
       return action === "confirm" ? await tx`
       UPDATE guests SET confirmed = 1, updated_at = CURRENT_TIMESTAMP
       WHERE id = ${guestId} AND status=ANY(${allowed}::text[]) RETURNING id

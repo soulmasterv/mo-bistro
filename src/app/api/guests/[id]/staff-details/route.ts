@@ -3,7 +3,6 @@ import { z } from "zod";
 import { currentStaff } from "@/lib/staff-auth";
 import { rejectCrossOrigin } from "@/lib/guest-api-security";
 import { getPostgres } from "@/lib/postgres-db";
-import { setActivityActor } from "@/lib/staff-activity";
 
 const Changes = z.object({
   revision: z.number().int().min(0).max(2147483646),
@@ -81,7 +80,6 @@ export async function PATCH(request: Request, context: Context) {
       if (guest.status === "seated" && bookingChanged)
         return { error: "This guest is seated. Only staff notes can be changed.", status: 409 };
       if (!bookingChanged && before.notes === after.notes) return { success: true, revision: input.revision };
-      await setActivityActor(tx, auth.actor.id);
       if (bookingChanged) await tx`UPDATE public.guests SET name=${after.name},party_size=${after.party_size},
         seating_preference=${after.seating_preference},updated_at=CURRENT_TIMESTAMP WHERE id=${auth.id}`;
       const [saved] = await tx`INSERT INTO public.guest_staff_details(guest_id,notes,revision)
