@@ -24,18 +24,28 @@ export async function POST(request: Request) {
   );
   if (phoneLimit) return phoneLimit;
   try {
-    const exists =
-      process.env.MO_BISTRO_DB === "postgres"
-        ? (
-            await getPostgres()`SELECT 1 AS present FROM guests WHERE phone=${phone} AND status IN ('waiting','called') LIMIT 1`
-          ).length > 0
-        : Boolean(
-            db
-              .prepare(
-                "SELECT 1 FROM guests WHERE phone=? AND status IN ('waiting','called') LIMIT 1",
-              )
-              .get(phone),
-          );
+    let exists: boolean;
+    if (process.env.MO_BISTRO_DB === "postgres") {
+      const sql = getPostgres();
+      exists =
+        (await sql`SELECT 1 AS present FROM public.guests WHERE phone=${phone} AND status IN ('waiting','called') LIMIT 1`).length > 0;
+      if (!exists) {
+        const [legacyTable] =
+          await sql`SELECT to_regclass('public.pilot_parties') IS NOT NULL AS present`;
+        if (legacyTable?.present) {
+          exists =
+            (await sql`SELECT 1 AS present FROM public.pilot_parties WHERE phone=${phone} AND status IN ('waiting','called') LIMIT 1`).length > 0;
+        }
+      }
+    } else {
+      exists = Boolean(
+        db
+          .prepare(
+            "SELECT 1 FROM guests WHERE phone=? AND status IN ('waiting','called') LIMIT 1",
+          )
+          .get(phone),
+      );
+    }
     return NextResponse.json(
       { active: exists },
       {
