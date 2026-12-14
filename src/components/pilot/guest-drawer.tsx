@@ -104,6 +104,12 @@ export function PilotDrawer({
             {party.party_size} guests · {party.preference}
           </dd>
         </div>
+        {party.special_requests?.trim() && (
+          <div>
+            <dt>Special request</dt>
+            <dd>{party.special_requests}</dd>
+          </div>
+        )}
         <div>
           <dt>
             <Phone size={17} />

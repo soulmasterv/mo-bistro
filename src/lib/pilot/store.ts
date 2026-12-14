@@ -19,6 +19,7 @@ export const PartyInput = z
       .regex(/^01[0125]\d{8}$/),
     party_size: z.number().int().min(1).max(30),
     preference: z.enum(["indoor", "outdoor"]),
+    special_requests: z.string().trim().max(250).default(""),
     whatsapp_consent: z.boolean().default(false),
   })
   .strict();
@@ -35,8 +36,8 @@ export async function createParty(
   await finalizePendingExits();
   const token = randomBytes(32).toString("hex");
   const [party] =
-    await getPostgres()`INSERT INTO public.guests(name,phone,party_size,preference,source,tracking_hash,whatsapp_consent_at)
- VALUES(${input.name},${input.phone},${input.party_size},${input.preference},${source},${tokenHash(token)},
+    await getPostgres()`INSERT INTO public.guests(name,phone,party_size,preference,special_requests,source,tracking_hash,whatsapp_consent_at)
+ VALUES(${input.name},${input.phone},${input.party_size},${input.preference},${input.special_requests},${source},${tokenHash(token)},
  CASE WHEN ${source === "qr" && input.whatsapp_consent} THEN clock_timestamp() ELSE NULL END)
  ON CONFLICT(phone) WHERE status IN ('waiting','called') DO NOTHING RETURNING id`;
   return party ? { id: party.id, token } : null;
@@ -206,7 +207,7 @@ export async function listQueue() {
   await finalizePendingExits();
   await observeOptInReplies();
   return getPostgres()`SELECT clock_timestamp() AS server_now,p.id,p.name,p.phone,p.party_size,p.preference,p.source,p.status,p.joined_at,
- p.called_at,p.whatsapp_consent_at IS NOT NULL AS whatsapp_consent,p.pending_exit_kind,p.pending_exit_at,p.pending_exit_token,
+ p.called_at,p.special_requests,p.whatsapp_consent_at IS NOT NULL AS whatsapp_consent,p.pending_exit_kind,p.pending_exit_at,p.pending_exit_token,
  p.phone_call_taps,p.informed_via,p.whatsapp_inbound_after_opt_in_at,m.status AS message_status,m.last_error AS message_error,
  CASE WHEN p.whatsapp_consent_at IS NULL OR (NOT ${usesKapso()} AND pref.opted_out_at >= p.whatsapp_consent_at) THEN 'not_subscribed'
       WHEN p.whatsapp_inbound_after_opt_in_at IS NULL THEN 'awaiting_reply'

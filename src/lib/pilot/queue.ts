@@ -4,6 +4,7 @@ export type Party = {
   phone: string;
   party_size: number;
   preference: string;
+  special_requests?: string | null;
   status: string;
   joined_at: string;
   called_at: string | null;
