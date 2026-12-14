@@ -422,7 +422,7 @@ test("Guest cancellation and staff queue actions do not depend on confirmation",
     ).status,
     200,
   );
-  for (const action of ["call", "no_show", "cancel", "confirm"]) {
+  for (const action of ["call", "cancel", "confirm"]) {
     assert.equal(
       (
         await h
@@ -432,6 +432,49 @@ test("Guest cancellation and staff queue actions do not depend on confirmation",
       200,
     );
   }
+});
+
+test("Staff can mark a guest no-show only after the guest has been called", async () => {
+  const makeHarness = (status) =>
+    harness({
+      query: (query, values) => {
+        if (query.startsWith("UPDATE guests SET status")) {
+          return values[2]?.includes(status) ? [{ id: 4 }] : [];
+        }
+        if (query.startsWith("SELECT id FROM guests WHERE id =")) {
+          return [{ id: 4 }];
+        }
+        return [];
+      },
+    });
+
+  const waiting = makeHarness("waiting");
+  const waitingResponse = await waiting
+    .route("guests/[id]")
+    .PATCH(request("PATCH", { action: "no_show" }), context(4));
+  assert.equal(waitingResponse.status, 409);
+  assert.ok(waiting.queries.some(({ query }) => query.startsWith("UPDATE guests SET status")));
+
+  const called = makeHarness("called");
+  const calledResponse = await called
+    .route("guests/[id]")
+    .PATCH(request("PATCH", { action: "no_show" }), context(4));
+  assert.equal(calledResponse.status, 200);
+});
+
+test("Staff can cancel a waiting guest without marking them no-show", async () => {
+  const h = harness({
+    query: (query, values) => {
+      if (query.startsWith("UPDATE guests SET status")) {
+        return values[2]?.includes("waiting") ? [{ id: 4 }] : [];
+      }
+      return [];
+    },
+  });
+  const response = await h
+    .route("guests/[id]")
+    .PATCH(request("PATCH", { action: "cancel" }), context(4));
+  assert.equal(response.status, 200);
 });
 
 test("Reception request polling skips overlaps and ignores an aborted late response", async () => {
