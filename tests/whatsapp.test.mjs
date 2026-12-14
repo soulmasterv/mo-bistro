@@ -33,6 +33,9 @@ await database.exec(
   fs.readFileSync("migrations/20261010_guest_manual_eta.sql", "utf8"),
 );
 await database.exec(
+  fs.readFileSync("migrations/20261214_special_requests.sql", "utf8"),
+);
+await database.exec(
   fs.readFileSync("migrations/20261012_whatsapp_notifications.sql", "utf8"),
 );
 await database.exec(fs.readFileSync("migrations/20261012_whatsapp_preview_test.sql", "utf8"));
