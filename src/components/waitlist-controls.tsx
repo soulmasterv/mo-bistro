@@ -60,7 +60,7 @@ export default function WaitlistControls({ management = false }: { management?: 
     </>
   );
   return (
-    <section className="bistro-panel space-y-3 p-5" aria-label="Public waitlist">
+    <section className="space-y-3 border-b border-white/20 py-4" aria-label="Public waitlist">
       <h2>Public waitlist</h2>
       {settings && <>
         <div className="flex flex-wrap items-center gap-3">

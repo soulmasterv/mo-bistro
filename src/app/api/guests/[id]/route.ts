@@ -1,6 +1,5 @@
 import { getPostgres } from "@/lib/postgres-db";
 import { currentStaff } from "@/lib/staff-auth";
-import { setActivityActor } from "@/lib/staff-activity";
 import { NextResponse } from "next/server";
 import {after} from 'next/server';
 import {advancedEnabled} from '@/lib/advanced/flags';
@@ -77,7 +76,6 @@ export async function PATCH(
     const allowed = permitted[action];
     const actor = await currentStaff();
     const updated = await sql.begin(async tx => {
-      await setActivityActor(tx, actor?.id);
       if (action === "call") {
         const [schema] = await tx`SELECT EXISTS (
           SELECT 1 FROM information_schema.columns

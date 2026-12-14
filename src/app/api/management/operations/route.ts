@@ -1,7 +1,5 @@
 import { currentStaff } from "@/lib/staff-auth";
 import { getPostgres } from "@/lib/postgres-db";
-import { rejectCrossOrigin } from "@/lib/guest-api-security";
-import { setActivityActor } from "@/lib/staff-activity";
 import { callbackUrl, liveSendingEnabled, whatsappEnabled } from "@/lib/whatsapp/policy";
 import { previewTestEnabled } from "@/lib/whatsapp/preview-test";
 
@@ -52,21 +50,12 @@ export async function GET() {
   try {
     const sql = getPostgres();
     const [schema] = await sql`SELECT
-      to_regclass('public.wait_accuracy_samples') IS NOT NULL AS accuracy,
       to_regclass('public.whatsapp_notifications') IS NOT NULL AS notifications,
       to_regclass('public.whatsapp_delivery_logs') IS NOT NULL AS delivery,
       to_regclass('public.whatsapp_booking_consents') IS NOT NULL AS consents,
       to_regclass('public.whatsapp_contact_preferences') IS NOT NULL AS preferences,
       to_regclass('public.whatsapp_customer_windows') IS NOT NULL AS windows`;
     const [etaSchema] = await sql`SELECT to_regclass('public.guest_eta_changes') IS NOT NULL AS eta_updates`;
-    const [setting] = await sql`SELECT value FROM restaurant_settings WHERE key='public_waitlist_paused'`;
-    const accuracy = schema.accuracy ? (await sql`SELECT COUNT(*)::integer AS samples,
-      COUNT(eta_error_minutes)::integer AS estimated_samples,
-      ROUND(AVG(actual_wait_minutes)::numeric,1) AS average_wait,
-      ROUND(AVG(ABS(eta_error_minutes))::numeric,1) AS average_error,
-      ROUND(AVG(eta_error_minutes)::numeric,1) AS signed_error,
-      COUNT(*) FILTER (WHERE ABS(eta_error_minutes)<=10)::integer AS within_ten
-      FROM public.wait_accuracy_samples WHERE seated_at>=NOW()-INTERVAL '30 days'`)[0] : null;
     let callbackValid = false;
     try { callbackUrl("/api/whatsapp/jobs"); callbackValid = true; } catch {}
     const configured: Record<string,boolean> = {
@@ -98,27 +87,7 @@ export async function GET() {
         FROM public.whatsapp_notifications n JOIN public.whatsapp_booking_consents c ON c.guest_id=n.guest_id
         LEFT JOIN public.whatsapp_contact_preferences p ON p.phone=c.phone
         ORDER BY n.created_at DESC,n.id LIMIT 50` : [];
-    return Response.json({ available: true, paused: setting?.value === "true", accuracy,
-      whatsapp: { configured, blockers,
+    return Response.json({ available: true, whatsapp: { configured, blockers,
         jobs: jobs.map(({last_error, ...job}) => ({...job, reason:safeReason(last_error)})) } }, { headers });
   } catch { return Response.json({ error: "Operations data unavailable; check database schema and connectivity" }, { status: 503, headers }); }
-}
-export async function PATCH(request: Request) {
-  const staff = await manager();
-  if (!staff) return Response.json({ error: "Manager access required" }, { status: 403, headers });
-  const origin = rejectCrossOrigin(request);
-  if (origin) return origin;
-  if (process.env.MO_BISTRO_DB !== "postgres") return Response.json({ error: "PostgreSQL required" }, { status: 503, headers });
-  const body = await request.json().catch(() => null);
-  if (!body || Object.keys(body).length !== 2 || typeof body.paused !== "boolean" || body.confirm !== true)
-    return Response.json({ error: "Explicit confirmation required" }, { status: 400, headers });
-  try {
-    await getPostgres().begin(async tx => {
-      await tx`SELECT pg_advisory_xact_lock(91401283)`;
-      await setActivityActor(tx, staff.id);
-      await tx`INSERT INTO public.restaurant_settings(key,value) VALUES ('public_waitlist_paused',${String(body.paused)})
-        ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`;
-    });
-    return Response.json({ paused: body.paused }, { headers });
-  } catch { return Response.json({ error: "Could not change public registrations" }, { status: 503, headers }); }
 }

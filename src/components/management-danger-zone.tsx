@@ -1,7 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
 import { useConfirmation } from "@/components/confirmation-provider";
-import ManagementCleanup from "@/components/management-cleanup";
 
 type Action = "free_tables" | "cancel_queue";
 export default function ManagementDangerZone() {
@@ -37,13 +36,11 @@ export default function ManagementDangerZone() {
     }
   }
   return <section id="danger-zone" className="bistro-panel space-y-4 p-5" aria-label="Danger zone">
-    <h2 className="text-xl font-semibold">Danger zone</h2>
-    <p>Manager-only actions affecting the whole restaurant. Confirm each action separately.</p>
+    <h2 className="text-xl font-semibold">Actions</h2>
     <div className="flex flex-wrap gap-3">
       <button type="button" className="bistro-button bistro-button-danger" disabled={busy !== null} onClick={() => void run("free_tables")}>{busy === "free_tables" ? "Freeing tables…" : "Free all tables"}</button>
       <button type="button" className="bistro-button bistro-button-danger" disabled={busy !== null} onClick={() => void run("cancel_queue")}>{busy === "cancel_queue" ? "Cancelling bookings…" : "Cancel all waiting bookings"}</button>
     </div>
-    <p role="status">{message}</p>
-    <ManagementCleanup blocked={busy !== null} />
+    {message && <p role="status">{message}</p>}
   </section>;
 }

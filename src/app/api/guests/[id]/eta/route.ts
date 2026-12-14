@@ -2,7 +2,6 @@ import { databaseErrorCode } from "@/lib/database-errors";
 import { hasGuestEtaColumn } from "@/lib/guest-eta-support";
 import { randomUUID } from "node:crypto";
 import { currentStaff } from "@/lib/staff-auth";
-import { setActivityActor } from "@/lib/staff-activity";
 import { NextResponse, after } from "next/server";
 import { scheduleEtaUpdate, scheduleAlmostReady, dispatchOutbox } from "@/lib/whatsapp/service";
 import { liveSendingEnabled, whatsappEnabled } from "@/lib/whatsapp/policy";
@@ -69,7 +68,6 @@ export async function PATCH(
     const etaUpdates = schema?.eta_updates === true;
 
     const updated = await sql.begin(async tx => {
-      await setActivityActor(tx, actor?.id);
       // Serialize duplicate requests and seating against the same authoritative guest row.
       await tx`SELECT id FROM guests WHERE id=${guestId} FOR UPDATE`;
       if (etaUpdates) {

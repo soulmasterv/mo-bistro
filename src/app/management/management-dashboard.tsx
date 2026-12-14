@@ -11,15 +11,6 @@ import SeatingSettings from "@/components/seating-settings";
 import ManagementExtras from "@/components/management-extras";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  Settings2,
-
-  Users,
-  SlidersHorizontal,
-  Armchair,
-  ArrowUpRight,
-  TriangleAlert,
-} from "lucide-react";
 
 type Settings = {
   qr_rotation_seconds: string;
@@ -82,81 +73,11 @@ export default function ManagementPage() {
   }
 
   return (
-    <main className="bistro-app bistro-management">
-      <div className="bistro-container">
-        <header className="bistro-page-heading">
-          <div>
-            <p className="bistro-eyebrow">RESTAURANT OPERATIONS / MANAGEMENT</p>
-            <h1>Management</h1>
-            <p>Restaurant settings, staff and seating.</p>
-          </div>
-          <span className="bistro-live">
-            <i /> Manager workspace
-          </span>
-        </header>
+    <main className="min-h-screen bg-[#111] text-white">
+      <div className="mx-auto max-w-5xl space-y-5 px-4 py-6">
+        <header className="border-b border-white/20 pb-4"><h1>Management</h1></header>
         <WaitlistControls management />
-        <section className="bistro-management-overview">
-          <article>
-            <span className="bistro-overview-icon">
-              <Settings2 size={21} />
-            </span>
-            <div>
-              <p>Restaurant</p>
-              <strong>{settings?.restaurant_name || "Loading…"}</strong>
-            </div>
-          </article>
-          <article>
-            <span className="bistro-overview-icon">
-              <Users size={21} />
-            </span>
-            <div>
-              <p>Queue capacity</p>
-              <strong>
-                {settings?.queue_capacity ?? "—"}
-                <small> parties</small>
-              </strong>
-            </div>
-          </article>
-          <article>
-            <span className="bistro-overview-icon">
-              <SlidersHorizontal size={21} />
-            </span>
-            <div>
-              <p>Reception approval</p>
-              <strong>
-                {settings
-                  ? settings.approval_required
-                    ? "Required"
-                    : "Optional"
-                  : "—"}
-              </strong>
-            </div>
-          </article>
-        </section>
-        <div className="bistro-management-grid">
-          <aside className="bistro-management-nav">
-            <p className="bistro-eyebrow">YOUR CONTROL ROOM</p>
-            <a href="#restaurant-settings">
-              <Settings2 size={18} /> Restaurant <ArrowUpRight size={14} />
-            </a>
-            <a href="#team-settings">
-              <Users size={18} /> Team <ArrowUpRight size={14} />
-            </a>
-            <a href="#floor-settings">
-              <Armchair size={18} /> Floor & seating <ArrowUpRight size={14} />
-            </a>
-            <a href="#danger-zone">
-              <TriangleAlert size={18} /> Danger zone <ArrowUpRight size={14} />
-            </a>
-            <a href="#service-controls">
-              <SlidersHorizontal size={18} /> Service controls <ArrowUpRight size={14} />
-            </a>
-            <div className="bistro-nav-note">
-              <span>Service, your way.</span>
-              <p>Fine-tune the details. Keep the experience seamless.</p>
-            </div>
-          </aside>
-          <div className="bistro-management-content">
+        <div className="space-y-4">
             {error && (
               <p
                 role="alert"
@@ -175,18 +96,9 @@ export default function ManagementPage() {
             {settings && (
               <section
                 id="restaurant-settings"
-                className="bistro-settings-card space-y-6 rounded-2xl border border-white/10 bg-[#17202A] p-6"
+                className="space-y-4 border-b border-white/20 py-4"
               >
-                <div className="bistro-panel-heading">
-                  <div>
-                    <p className="bistro-eyebrow">THE GUEST EXPERIENCE</p>
-                    <h2>Restaurant settings</h2>
-                    <p className="bistro-muted">
-                      A few details that shape every visit.
-                    </p>
-                  </div>
-                  <Settings2 size={22} />
-                </div>
+                <h2>Restaurant settings</h2>
                 <label className="block text-sm">
                   Restaurant name
                   <input
@@ -259,24 +171,12 @@ export default function ManagementPage() {
               </section>
             )}
 
-            <section id="team-settings" className="bistro-settings-group">
-              <div className="bistro-group-heading">
-                <p className="bistro-eyebrow">PEOPLE MAKE THE EXPERIENCE</p>
-                <h2>Staff accounts</h2>
-                <p className="bistro-muted">
-                  Accounts, access, and a well-planned week.
-                </p>
-              </div>
+            <section id="team-settings" className="space-y-3 border-b border-white/20 py-4">
+              <h2>Staff accounts</h2>
               <StaffAccountManager />
             </section>
             <section id="floor-settings" className="bistro-settings-group">
-              <div className="bistro-group-heading">
-                <p className="bistro-eyebrow">A WELL-ORCHESTRATED FLOOR</p>
-                <h2>Room for everyone.</h2>
-                <p className="bistro-muted">
-                  Configure your tables and how guests find their seats.
-                </p>
-              </div>
+              <h2>Tables and seating</h2>
               <ManagementExtras />
               <SeatingSettings />
 
@@ -287,13 +187,6 @@ export default function ManagementPage() {
             </div>
             <ManagementDangerZone />
           </div>
-        </div>
-        <footer className="bistro-page-footer">
-          <span>
-            MO BISTRO <span>/ District 5</span>
-          </span>
-          <span>Built for thoughtful hospitality.</span>
-        </footer>
       </div>
     </main>
   );

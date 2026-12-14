@@ -24,7 +24,7 @@ Both are direct children of Mo-Bistro - Production. Child branches do not automa
 | Simple inventory | Advanced `simple_table_capacity` tracks anonymous indoor/outdoor capacity |
 | Advanced messaging | `whatsapp_booking_consents`, `whatsapp_notifications`, inbound-event deduplication, delivery claims and customer windows |
 | Pilot messaging | `pilot_ready_messages` for table-ready calls; `pilot_booking_messages` for acknowledgements/seated courtesy; verified consent fields live on guests |
-| Shared messaging | Customer windows are tied to phone AND business number; suppression/STOP and event history must survive cleanup as required by delivery policy |
+| Shared messaging | Customer windows are tied to phone AND business number; suppression/STOP records must be retained to honor unsubscribe requests |
 
 The old names `pilot_parties` occur in historical migrations. The November standardization renamed Pilot’s live table and moved the other version’s copied tables into archive schemas. Do not run old code against a newly standardized database. Do not delete archives simply because current queries do not use them.
 

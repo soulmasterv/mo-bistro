@@ -24,7 +24,6 @@ The temporary audit snapshots use dependency links and a test-only Turbopack roo
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Publish scheduled jobs and verify callbacks |
 | `META_*` | Direct Meta integration/template settings where still used; do not substitute a retired account’s values |
 | `EDIT_FEATURES`, `ADV_*` | Advanced editor visibility and separate optional feature gates |
-| `DATABASE_CLEANUP_SECRET` | Authorized internal cleanup scheduler; never a public purge button |
 
 Use branch-specific Vercel Preview overrides for `preview` and `Development`. An unscoped Preview variable is inherited by both unless overridden. Vercel “Development” scope is for local tooling; it does not automatically configure a deployed Git branch named Development. After changing deployment variables, redeploy the affected branch. Paste values without the `NAME=` prefix or surrounding shell quotes in Vercel’s value field.
 

@@ -1,7 +1,6 @@
 import { currentStaff } from "@/lib/staff-auth";
 import { getPostgres } from "@/lib/postgres-db";
 import { rejectCrossOrigin } from "@/lib/guest-api-security";
-import { setActivityActor } from "@/lib/staff-activity";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -44,7 +43,6 @@ export async function PATCH(request: Request) {
       }
       const key = changingPermission ? "reception_can_pause_waitlist" : "public_waitlist_paused";
       const value = changingPermission ? body.receptionAllowed : body.paused;
-      await setActivityActor(tx, staff.id);
       await tx`INSERT INTO restaurant_settings(key,value) VALUES (${key},${String(value)})
         ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`;
       return true;
