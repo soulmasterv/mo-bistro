@@ -1,3 +1,5 @@
+> **Stabilization note:** This is a historical implementation note. Restaurant licensing enforcement has since been removed; do not restore license checks described here.
+
 # Guest readiness and Management bulk actions
 
 Guest tracking now returns an active booking's personal `eta_at`, which PostgreSQL
