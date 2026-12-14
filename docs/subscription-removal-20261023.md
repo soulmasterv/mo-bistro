@@ -1,5 +1,7 @@
 # Advanced: subscription licensing removal — 23 October 2026
 
+> **Historical record.** The later stabilization decision retires staff PIN login and staff shifts as well. Preserve ordinary password-based staff credentials, staff sessions and role authorization; do not restore PIN or shift functionality from this historical report.
+
 Base commit: `88bcd1c59e978a4a5b3c963944a7b1385108d716`. Working branch: `refactor/advanced-remove-subscription-licensing-20261023`.
 
 ## Inventory and classification
