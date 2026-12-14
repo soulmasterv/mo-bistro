@@ -28,9 +28,9 @@ The following is the proposed schema sequence for an EMPTY, approved isolated da
 
 1. `migrations/001_postgres_schema.sql`
 2. `migrations/20261010_guest_manual_eta.sql`
-3. `migrations/20261012_staff_schema_repair.sql` (PINs, waiter role, shifts)
 4. `migrations/20261012_simple_inventory.sql` (named/area requests and anonymous inventory)
-5. `migrations/20261013_core_support.sql` (QR permits, request limits and integration-independent seating time)
+4. `migrations/20261013_core_support.sql` (QR permits, request limits and integration-independent seating time)
+5. `migrations/20261214_special_requests.sql` (guest special requests)
 
 Provision the initial manager through a reviewed administrative procedure using the existing salted credential format. No default password/account is created by this guide.
 
