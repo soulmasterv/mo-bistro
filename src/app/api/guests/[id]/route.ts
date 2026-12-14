@@ -70,7 +70,7 @@ export async function PATCH(
       call: "called", no_show: "no_show", cancel: "cancelled",
     };
     const permitted: Record<string, string[]> = {
-      call: ["waiting"], no_show: ["waiting", "called"],
+      call: ["waiting"], no_show: ["called"],
       cancel: ["waiting", "called"], confirm: ["waiting", "called"],
     };
     const allowed = permitted[action];
@@ -118,7 +118,7 @@ export async function PATCH(
 
   const allowed: Record<string, string[]> = {
     call: ["waiting"],
-    no_show: ["waiting", "called"],
+    no_show: ["called"],
     cancel: ["waiting", "called"],
     confirm: ["waiting", "called"],
   };
