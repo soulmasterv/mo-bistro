@@ -1,3 +1,5 @@
+> **Stabilization note:** Staff PIN and shift support is retired; do not apply those migrations as part of Preview stabilization.
+
 # Missing WhatsApp customer-window table: proposed Preview procedure
 
 Prepared 13 October 2026. **Not executed.** Production is excluded. Historical migrations remain unchanged.
