@@ -265,13 +265,15 @@ export default function GuestDetailSheet({
           </p>
         )}
         <div className="queue-sheet-destructive">
-          <button
-            type="button"
-            disabled={busy || guest.status === "seated"}
-            onClick={() => onAction("no_show")}
-          >
-            {pendingAction === "no_show" ? "Marking no-show…" : "No-show"}
-          </button>
+          {guest.status === "called" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAction("no_show")}
+            >
+              {pendingAction === "no_show" ? "Marking no-show…" : "No-show"}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy || guest.status === "seated"}
