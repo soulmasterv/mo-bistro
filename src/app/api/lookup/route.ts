@@ -24,30 +24,31 @@ export async function POST(request: Request) {
   );
   if (phoneLimit) return phoneLimit;
   try {
-    let exists: boolean;
+    let bookingStatus: string | null = null;
     if (process.env.MO_BISTRO_DB === "postgres") {
       const sql = getPostgres();
-      exists =
-        (await sql`SELECT 1 AS present FROM public.guests WHERE phone=${phone} AND status IN ('waiting','called') LIMIT 1`).length > 0;
-      if (!exists) {
+      const [guest] =
+        await sql`SELECT status FROM public.guests WHERE phone=${phone} AND status IN ('waiting','called') LIMIT 1`;
+      bookingStatus = guest?.status ?? null;
+      if (!bookingStatus) {
         const [legacyTable] =
           await sql`SELECT to_regclass('public.pilot_parties') IS NOT NULL AS present`;
         if (legacyTable?.present) {
-          exists =
-            (await sql`SELECT 1 AS present FROM public.pilot_parties WHERE phone=${phone} AND status IN ('waiting','called') LIMIT 1`).length > 0;
+          const [party] =
+            await sql`SELECT status FROM public.pilot_parties WHERE phone=${phone} AND status IN ('waiting','called') LIMIT 1`;
+          bookingStatus = party?.status ?? null;
         }
       }
     } else {
-      exists = Boolean(
-        db
-          .prepare(
-            "SELECT 1 FROM guests WHERE phone=? AND status IN ('waiting','called') LIMIT 1",
-          )
-          .get(phone),
-      );
+      const booking = db
+        .prepare(
+          "SELECT status FROM guests WHERE phone=? AND status IN ('waiting','called') LIMIT 1",
+        )
+        .get(phone) as { status?: string } | undefined;
+      bookingStatus = booking?.status ?? null;
     }
     return NextResponse.json(
-      { active: exists },
+      { active: bookingStatus !== null, status: bookingStatus },
       {
         headers: {
           "Cache-Control": "no-store",
