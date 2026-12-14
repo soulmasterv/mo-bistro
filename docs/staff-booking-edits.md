@@ -1,3 +1,5 @@
+> **Stabilization note:** Historical verification note: restaurant licensing enforcement is retired; current staff booking edits must not depend on a license check.
+
 # Staff-only booking notes and edits
 
 Reception and managers can open **Staff notes & booking** in the guest detail sheet. Notes support 1,000 characters. Name (2–100 characters), party size (1–30) and seating preference can be edited while waiting/called. Once seated, only notes are editable; closed bookings reject all changes. Phone, status, tracking links, queue position, confirmation and WhatsApp consent cannot be supplied through this endpoint.
