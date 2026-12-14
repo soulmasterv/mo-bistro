@@ -47,6 +47,7 @@ const schema = z.object({
     )),
   party_size: z.number().int().min(1).max(30),
   seating_preference: z.enum(["indoor", "outdoor", "any"]).default("any"),
+  special_requests: z.string().trim().max(250).default(""),
   qr_code: z.string().optional(),
   whatsapp_confirmation_consent: z.boolean().default(false),
   whatsapp_feedback_consent: z.boolean().default(false),
@@ -101,7 +102,7 @@ export async function POST(request: Request) {
 
     if (process.env.MO_BISTRO_DB !== "postgres") initializeTracking();
 
-    const { name, phone, party_size, seating_preference } = body.data;
+    const { name, phone, party_size, seating_preference, special_requests } = body.data;
 
     const capacity = Number(await setting("queue_capacity", "50"));
     if (process.env.MO_BISTRO_DB === "postgres") {
@@ -129,7 +130,7 @@ export async function POST(request: Request) {
       }
 
       const result = await createBookingPostgres(
-        { name, phone, party_size, seating_preference },
+        { name, phone, party_size, seating_preference, special_requests },
         {
           source: "qr",
           consent: body.data,
@@ -196,9 +197,9 @@ export async function POST(request: Request) {
           `
         INSERT INTO guests (
           name, phone, party_size, status,
-          confirmed, source, tracking_token_hash, seating_preference
+          confirmed, source, tracking_token_hash, seating_preference, special_requests
         )
-        VALUES (?, ?, ?, 'waiting', ?, 'qr', ?, ?)
+        VALUES (?, ?, ?, 'waiting', ?, 'qr', ?, ?, ?)
       `,
         )
         .run(
@@ -208,6 +209,7 @@ export async function POST(request: Request) {
           approvalRequired ? 0 : 1,
           tokenHash,
           seating_preference,
+          special_requests,
         );
 
       return result.lastInsertRowid;

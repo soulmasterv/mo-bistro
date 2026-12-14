@@ -8,6 +8,7 @@ export type ReceptionGuest = {
   phone: string;
   party_size: number;
   seating_preference: "indoor" | "outdoor" | "any";
+  special_requests?: string | null;
   status: GuestStatus;
   confirmed: number;
   confirmation_required?: boolean;

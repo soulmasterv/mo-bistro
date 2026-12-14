@@ -12,6 +12,7 @@ type Booking = {
   phone: string;
   party_size: number;
   seating_preference: "indoor" | "outdoor" | "any";
+  special_requests?: string;
 };
 type Options = {
   source: "qr" | "staff";
@@ -53,8 +54,8 @@ export async function createBookingPostgres(
     const confirmed =
       options.source === "staff" || !resolveConfirmation(settings) ? 1 : 0;
     const [created] =
-      await tx`INSERT INTO guests(name,phone,party_size,seating_preference,status,confirmed,source,tracking_token_hash)
-      VALUES (${guest.name},${guest.phone},${guest.party_size},${guest.seating_preference},'waiting',${confirmed},${options.source},${trackingHash}) RETURNING id`;
+      await tx`INSERT INTO guests(name,phone,party_size,seating_preference,special_requests,status,confirmed,source,tracking_token_hash)
+      VALUES (${guest.name},${guest.phone},${guest.party_size},${guest.seating_preference},${guest.special_requests ?? ""},'waiting',${confirmed},${options.source},${trackingHash}) RETURNING id`;
     // Staff cannot supply customer consent. Walk-ins start with all permissions false.
     await recordBookingConsent(
       tx,

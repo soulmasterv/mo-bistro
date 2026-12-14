@@ -24,12 +24,17 @@ function openSqlite() {
       confirmed INTEGER NOT NULL DEFAULT 0,
       source TEXT NOT NULL DEFAULT 'staff',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      special_requests TEXT NOT NULL DEFAULT ''
     );
   
     CREATE INDEX IF NOT EXISTS idx_guests_queue
       ON guests(status, created_at, id);
   `);
+  const guestColumns = connection.pragma("table_info(guests)") as Array<{ name: string }>;
+  if (!guestColumns.some((column) => column.name === "special_requests")) {
+    connection.exec("ALTER TABLE guests ADD COLUMN special_requests TEXT NOT NULL DEFAULT ''");
+  }
   return connection;
 }
 

@@ -41,12 +41,12 @@ export async function GET() {
     const guests = hasEta
       ? await sql`
       SELECT id, name, phone, party_size, seating_preference, status,
-        confirmed, table_id, created_at, updated_at, eta_at FROM guests
+        confirmed, table_id, created_at, updated_at, eta_at, special_requests FROM guests
       ORDER BY created_at ASC, id ASC
     `
       : await sql`
       SELECT id, name, phone, party_size, seating_preference, status,
-        confirmed, table_id, created_at, updated_at, NULL AS eta_at FROM guests
+        confirmed, table_id, created_at, updated_at, NULL AS eta_at, special_requests FROM guests
       ORDER BY created_at ASC, id ASC
     `;
     const required = await confirmationRequired();
@@ -64,7 +64,7 @@ export async function GET() {
   const guests = db
     .prepare(
       `
-    SELECT id, name, phone, party_size, seating_preference, status, confirmed, table_id, created_at, updated_at FROM guests
+    SELECT id, name, phone, party_size, seating_preference, status, confirmed, table_id, created_at, updated_at, special_requests FROM guests
     ORDER BY created_at ASC, id ASC
   `,
     )

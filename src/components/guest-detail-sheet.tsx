@@ -13,6 +13,7 @@ type Guest = {
   phone: string;
   party_size: number;
   seating_preference: string;
+  special_requests?: string | null;
   status: string;
   confirmed: number;
   confirmation_required?: boolean;
@@ -207,6 +208,7 @@ export default function GuestDetailSheet({
         <details className="queue-booking-details">
           <summary>Booking details <ChevronDown className="queue-details-chevron" size={17} aria-hidden="true" /></summary>
           <p>Seating preference: {guest.seating_preference}</p>
+          {guest.special_requests?.trim() && <p>Special request: {guest.special_requests}</p>}
           <p>
             {guest.confirmation_required === false
               ? "Confirmation is not required"

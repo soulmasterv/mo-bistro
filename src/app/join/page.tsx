@@ -59,6 +59,7 @@ export default function JoinPage() {
   const [phone, setPhone] = useState("");
   const [partySize, setPartySize] = useState(2);
   const [seatingPreference, setSeatingPreference] = useState<Seating>("any");
+  const [specialRequests, setSpecialRequests] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -173,6 +174,7 @@ export default function JoinPage() {
           phone: phone.trim(),
           party_size: partySize,
           seating_preference: seatingPreference,
+          special_requests: specialRequests.trim(),
           qr_code: qrCode,
           whatsapp_confirmation_consent: false,
           whatsapp_feedback_consent: false,
@@ -449,6 +451,12 @@ export default function JoinPage() {
                       />
                     </div>
                   </div>
+                </div>
+
+                <div>
+                  <label htmlFor="special-requests" className="mb-2 block text-[12px] font-semibold text-[#504B42]">Special request (optional)</label>
+                  <textarea id="special-requests" value={specialRequests} onChange={e => setSpecialRequests(e.target.value)} maxLength={250} rows={2} placeholder="Anything you’d like us to know?" className={`${inputClass} resize-y`} />
+                  <p className="mt-1 text-[11px] text-[#817A6C]">Requests depend on availability.</p>
                 </div>
 
                 <div className="flex items-start gap-2.5 rounded-xl bg-[#F4F1E9] px-4 py-3.5">
