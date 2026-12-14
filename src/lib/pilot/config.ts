@@ -5,9 +5,7 @@ export function pilotPathAllowed(path: string) {
   if (path.startsWith("/api/"))
     return (
       path.startsWith("/api/pilot/") ||
-      /^\/api\/health\/(?:database|qstash|whatsapp)$/.test(path) ||
       [
-        "/api/health",
         "/api/auth/login",
         "/api/auth/me",
         "/api/auth/logout",
