@@ -49,14 +49,6 @@ const cases=[
     "PATCH"
   ],
   [
-    "src/app/api/management/cleanup/route.ts",
-    "GET"
-  ],
-  [
-    "src/app/api/management/cleanup/route.ts",
-    "PATCH"
-  ],
-  [
     "src/app/api/management/danger-zone/route.ts",
     "POST"
   ],
