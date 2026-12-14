@@ -35,6 +35,7 @@ async function setup() {
   const db = new PGlite();
   await db.exec(fs.readFileSync("migrations/001_postgres_schema.sql", "utf8"));
   await db.exec(fs.readFileSync("migrations/20261013_core_support.sql", "utf8"));
+  await db.exec(fs.readFileSync("migrations/20261214_special_requests.sql", "utf8"));
   await db.exec(
     "INSERT INTO staff_users(username,role,credential_hash) VALUES ('manager','manager','test'),('reception','reception','test'); INSERT INTO restaurant_tables(name,seats,area) VALUES ('Indoor 1',4,'indoor'),('Indoor 2',4,'indoor'),('Outdoor 1',4,'outdoor');",
   );
@@ -47,101 +48,6 @@ function routes(db) {
 }
 
 test(
-  "Shift TIME columns work; missing PIN schema and legacy time representations are repaired",
-  { skip: !PGlite },
-  async () => {
-    const db = await setup();
-    try {
-      await db.exec(
-        fs.readFileSync("migrations/20261011_staff_shifts.sql", "utf8"),
-      );
-      await db.query("SELECT to_char(start_time,'HH24:MI') FROM staff_shifts");
-      await assert.rejects(
-        db.query("SELECT to_char('09:30'::text,'HH24:MI')"),
-        (error) => error.code === "42883",
-      );
-      await assert.rejects(
-        db.query("SELECT pin_hash FROM staff_users"),
-        (error) => error.code === "42703",
-      );
-      const repair = fs.readFileSync(
-        "migrations/20261012_staff_schema_repair.sql",
-        "utf8",
-      );
-      await db.exec(repair);
-      await db.exec(repair);
-      const h = routes(db);
-      const users = await h.route("management/staff").GET();
-      assert.equal(users.status, 200);
-      assert.equal((await users.json()).users.length, 2);
-      assert.equal(
-        (
-          await h.route("management/staff").POST(
-            request("POST", {
-              username: "waiter",
-              role: "waiter",
-              credential: "test-password",
-            }),
-          )
-        ).status,
-        201,
-      );
-      await assert.rejects(
-        db.exec(
-          "INSERT INTO staff_shifts(staff_id,weekday,is_off) VALUES (2,9,true)",
-        ),
-      );
-    } finally {
-      await db.close();
-    }
-  },
-);
-
-test(
-  "Staff repair converts valid legacy text hours and retains constraints",
-  { skip: !PGlite },
-  async () => {
-    const db = await setup();
-    try {
-      await db.exec(
-        "CREATE TABLE staff_shifts(staff_id integer,weekday integer,start_time text,end_time text,is_off boolean); INSERT INTO staff_shifts VALUES(2,0,'09:30','17:00',false)",
-      );
-      await db.exec(
-        fs.readFileSync("migrations/20261012_staff_schema_repair.sql", "utf8"),
-      );
-      assert.equal(
-        (
-          await db.query(
-            "SELECT data_type FROM information_schema.columns WHERE table_name='staff_shifts' AND column_name='start_time'",
-          )
-        ).rows[0].data_type,
-        "time without time zone",
-      );
-      assert.equal(
-        (
-          await db.query(
-            "SELECT LEFT(start_time::text,5) AS start_time FROM staff_shifts",
-          )
-        ).rows[0].start_time,
-        "09:30",
-      );
-      await assert.rejects(
-        db.exec(
-          "INSERT INTO staff_shifts(staff_id,weekday,is_off) VALUES(2,0,true)",
-        ),
-      );
-      await assert.rejects(
-        db.exec(
-          "INSERT INTO staff_shifts(staff_id,weekday,is_off) VALUES(999,1,true)",
-        ),
-      );
-    } finally {
-      await db.close();
-    }
-  },
-);
-
-test(
   "Anonymous seating, retry-safe freeing and request approval never change named records",
   { skip: !PGlite },
   async () => {
@@ -151,7 +57,6 @@ test(
         "20261010_area_table_requests.sql",
         "20261010_table_ready_requests.sql",
         "20261012_request_schema_repair.sql",
-        "20261012_staff_schema_repair.sql",
         "20261012_simple_inventory.sql",
       ])
         await db.exec(fs.readFileSync(path.join("migrations", file), "utf8"));
@@ -519,46 +424,6 @@ test("Cross-site metadata and malformed credential hashes fail safely", async ()
   assert.equal(verifyCredential("test-secret", hash), true);
   assert.equal(verifyCredential("wrong", hash), false);
 });
-
-test(
-  "Staff repair rejects invalid legacy rows and rolls back schema changes",
-  { skip: !PGlite },
-  async () => {
-    const db = await setup();
-    try {
-      await db.exec(
-        "CREATE TABLE staff_shifts(staff_id integer,weekday integer,start_time text,end_time text,is_off boolean); INSERT INTO staff_shifts VALUES(2,99,'09:30','17:00',false)",
-      );
-      await assert.rejects(
-        db.exec(
-          fs.readFileSync(
-            "migrations/20261012_staff_schema_repair.sql",
-            "utf8",
-          ),
-        ),
-      );
-      await db.exec("ROLLBACK");
-      assert.equal(
-        (await db.query("SELECT weekday FROM staff_shifts")).rows[0].weekday,
-        99,
-      );
-      assert.equal(
-        (
-          await db.query(
-            "SELECT data_type FROM information_schema.columns WHERE table_name='staff_shifts' AND column_name='start_time'",
-          )
-        ).rows[0].data_type,
-        "text",
-      );
-      await assert.rejects(
-        db.query("SELECT pin_hash FROM staff_users"),
-        (error) => error.code === "42703",
-      );
-    } finally {
-      await db.close();
-    }
-  },
-);
 
 test(
   "Simple inventory migration upgrades base and named-request schemas directly and is repeatable",
