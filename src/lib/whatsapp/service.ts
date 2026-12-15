@@ -8,19 +8,18 @@ import { sendWindowNotification } from "@/lib/whatsapp/customer-window";
 import { publishJob } from "@/lib/whatsapp/transport";
 import { schedulerErrorCode } from "@/lib/whatsapp/scheduler-error";
 import {dispatchReminders,preNotifyBudget} from '@/lib/advanced/reminders';
-import {estimateAccepted} from '@/lib/advanced/estimates';
 type DeliveryBooking = Eligibility & { id: string; guest_id: number; name: string; phone: string;
   revision: number; attempts: number; tracking_token_hash: string; subscription_expires_at: Date; eta_snapshot_at?: string | null };
 
-export type BookingConsent = { whatsapp_confirmation_consent?: boolean; whatsapp_feedback_consent?: boolean };
+export type BookingConsent = { whatsapp_confirmation_consent?: boolean };
 export async function recordBookingConsent(tx: TransactionSql, guestId: number, phone: string,
   trackingHash: string, consent: BookingConsent) {
   if (!whatsappEnabled()) return;
   const code = subscriptionCode(guestId, trackingHash);
-  await tx`INSERT INTO whatsapp_booking_consents (guest_id,phone,confirmation_consent,feedback_consent,
+  await tx`INSERT INTO whatsapp_booking_consents (guest_id,phone,confirmation_consent,
     consent_version,subscription_token_hash,subscription_expires_at)
     VALUES (${guestId},${normalizePhone(phone)},${!!consent.whatsapp_confirmation_consent},
-      ${!!consent.whatsapp_feedback_consent},${CONSENT_VERSION},${hashCode(code)},NOW()+INTERVAL '30 days')`;
+      ${CONSENT_VERSION},${hashCode(code)},NOW()+INTERVAL '30 days')`;
   if (consent.whatsapp_confirmation_consent) await queueNotification(tx, guestId, "confirmation", new Date());
 }
 export async function queueNotification(tx: TransactionSql, guestId: number, kind: NotificationKind, due: Date) {
@@ -81,18 +80,6 @@ export async function scheduleSeated(tx: TransactionSql, guestId: number) {
     VALUES(${randomUUID()},${guestId},'seated',NOW())
     ON CONFLICT (guest_id,kind) WHERE kind NOT IN ('eta_update','almost_ready') DO NOTHING`;
 }
-export async function scheduleReview(tx: TransactionSql, guestId: number, seated: Date) {
-  if (!whatsappEnabled()) return;
-  const due = dueTime("review", seated);
-  // Late opt-in must not create a new feedback message after its intended window.
-  // An already queued job may still be delivered late after a transient outage.
-  if (due.getTime() <= Date.now()) return;
-  const [consent] = await tx`SELECT subscribed_at,unsubscribed_at,feedback_consent FROM whatsapp_booking_consents WHERE guest_id=${guestId}`;
-  if (consent?.subscribed_at && !consent.unsubscribed_at && consent.feedback_consent) {
-    await queueNotification(tx, guestId, "review", due);
-  }
-}
-
 export async function dispatchOutbox() {
   if (!whatsappEnabled()) return;
   const sql = getPostgres();
@@ -160,7 +147,7 @@ export async function deliverNotification(id: string, revision: number): Promise
     const [contact] = await tx`SELECT phone FROM whatsapp_booking_consents WHERE guest_id=${claimed[0].guest_id}`;
     if (contact) await tx`SELECT pg_advisory_xact_lock(hashtext(${contact.phone}))`;
     const [booking] = await tx<DeliveryBooking[]>`SELECT n.id,n.kind,n.guest_id,n.revision,n.attempts,
-      c.phone,c.confirmation_consent,c.feedback_consent,c.subscribed_at,c.unsubscribed_at,
+      c.phone,c.confirmation_consent,c.subscribed_at,c.unsubscribed_at,
       c.subscription_token_hash,c.subscription_expires_at,g.name,g.status AS guest_status,
       g.eta_at,g.seated_at,g.tracking_token_hash,p.opted_out_at,to_jsonb(n)->>'eta_snapshot_at' AS eta_snapshot_at
       FROM whatsapp_notifications n JOIN whatsapp_booking_consents c ON c.guest_id=n.guest_id
@@ -176,8 +163,7 @@ export async function deliverNotification(id: string, revision: number): Promise
       await tx`UPDATE whatsapp_notifications SET status='skipped',last_error='eta_superseded',updated_at=NOW() WHERE id=${id}`;
       return "done";
     }
-    const currentDue = kind === "review" && booking.seated_at ? dueTime(kind,new Date(booking.seated_at)) :
-      kind === "almost_ready" && booking.eta_at ? dueTime(kind,new Date(booking.eta_at)) : null;
+    const currentDue = kind === "almost_ready" && booking.eta_at ? dueTime(kind,new Date(booking.eta_at)) : null;
     if (eligible({ ...booking, kind }) && currentDue && currentDue.getTime() > Date.now()) {
       await tx`UPDATE whatsapp_notifications SET status='pending',revision=revision+1,due_at=${currentDue},
         qstash_message_id=NULL,publish_lease_until=NULL,updated_at=NOW() WHERE id=${id}`;
@@ -201,7 +187,7 @@ export async function deliverNotification(id: string, revision: number): Promise
         return "done";
       }
     }
-    if(kind!=='review'&&booking.guest_status==='waiting'&&!await preNotifyBudget(tx,booking.guest_id,id)){
+    if(booking.guest_status==='waiting'&&!await preNotifyBudget(tx,booking.guest_id,id)){
       await tx`UPDATE whatsapp_notifications SET status='skipped',last_error='pre_notify_budget_exhausted',updated_at=NOW() WHERE id=${id}`;
       await tx`INSERT INTO whatsapp_delivery_logs(notification_id,event_key,event,error_code) VALUES(${id},${'budget:'+id+':'+booking.attempts},'skipped','pre_notify_budget_exhausted') ON CONFLICT(event_key) DO NOTHING`;
       return 'done';
@@ -213,7 +199,6 @@ export async function deliverNotification(id: string, revision: number): Promise
     } catch { result = { state: "failed" as const,error: "notification_configuration_missing" }; }
     const retry = result.state === "pending" && booking.attempts < 6;
     const state = result.state === "pending" && !retry ? "failed" : result.state;
-    if(state==='sent'&&kind==='confirmation')await estimateAccepted(tx,id);
     await tx`UPDATE whatsapp_notifications SET status=${state},provider_message_id=${result.messageId ?? null},
       last_error=${result.error ?? null},publish_lease_until=NULL,updated_at=NOW() WHERE id=${id}`;
     await tx`INSERT INTO whatsapp_delivery_logs (notification_id,event_key,event,provider_message_id,error_code)
@@ -226,9 +211,7 @@ export async function deliverNotification(id: string, revision: number): Promise
 export async function subscriptionState(trackingToken: string) {
   if (!whatsappEnabled()) return { available: false };
   const sql = getPostgres();
-  const [booking] = await sql`SELECT c.*,g.tracking_token_hash,g.status,g.seated_at,
-    EXISTS (SELECT 1 FROM whatsapp_notifications n WHERE n.guest_id=c.guest_id AND n.kind='review'
-      AND n.status IN ('sent','sending','unknown')) AS review_dispatched FROM whatsapp_booking_consents c
+  const [booking] = await sql`SELECT c.*,g.tracking_token_hash,g.status FROM whatsapp_booking_consents c
     JOIN guests g ON g.id=c.guest_id WHERE g.tracking_token_hash=${hashCode(trackingToken)}`;
   if (!booking) return { available: false };
   const subscribed = !!booking.subscribed_at && !booking.unsubscribed_at;
@@ -237,8 +220,6 @@ export async function subscriptionState(trackingToken: string) {
     (subscribed || new Date(booking.subscription_expires_at).getTime() > Date.now()) &&
     ["waiting","called","seated"].includes(booking.status);
   const code = available && !subscribed ? subscriptionCode(booking.guest_id,booking.tracking_token_hash) : null;
-  const feedbackEditable = available && !booking.review_dispatched &&
-    (!booking.seated_at || new Date(booking.seated_at).getTime() + 60*60_000 > Date.now());
-  return { available,subscribed,feedbackConsent: booking.feedback_consent,feedbackEditable,
+  return { available,subscribed,
     url: available && !subscribed ? `https://wa.me/${number}?text=${encodeURIComponent(subscriptionMessage(booking.guest_id,code!))}` : null };
 }
