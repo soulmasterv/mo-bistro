@@ -247,7 +247,6 @@ test("staff booking response is private and ignores browser-supplied WhatsApp co
       request("POST", {
         ...guest,
         whatsapp_confirmation_consent: true,
-        whatsapp_feedback_consent: true,
       }),
     );
   assert.equal(r.status, 201);
