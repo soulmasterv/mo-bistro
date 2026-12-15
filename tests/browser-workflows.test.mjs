@@ -111,8 +111,6 @@ test(
     let trackingStatus = "waiting";
     let trackingEta = null;
     let subscriptionSubscribed = !preview;
-    let feedbackEditable = true;
-    let feedbackConsent = true;
     let staffUsername = "manager";
     let sessionStatus = 200;
     const guestActions = [];
@@ -255,7 +253,6 @@ test(
             JSON.stringify({
               available: true,
               subscribed: true,
-              feedback_consent: true,
               confirmation_consent: true,
               opted_out: false,
             }),
@@ -280,8 +277,7 @@ test(
             data = { valid: true, expiresAt: null };
             break;
           case "/api/whatsapp/subscription":
-            if(req.method==='PATCH') { feedbackConsent=body.feedbackConsent; data={saved:true}; }
-            else data = {available:true,subscribed:subscriptionSubscribed,feedbackConsent,feedbackEditable,url:"https://wa.me/201000000000?text=SUBSCRIBE"};
+            data = {available:true,subscribed:subscriptionSubscribed,url:"https://wa.me/201000000000?text=SUBSCRIBE"};
             break;
           case "/api/reception/next-guest":
             data={areas:[{area:"indoor",available:true,guest:{id:guests[0].id,name:guests[0].name,party_size:guests[0].party_size}},{area:"outdoor",available:true,guest:null}]};
@@ -1273,7 +1269,7 @@ test(
         await context.close();
       }
       for (const subscribed of [false, true]) {
-        subscriptionSubscribed=subscribed;feedbackEditable=true;feedbackConsent=false;
+        subscriptionSubscribed=subscribed;
         const guestContext = await browser.newContext({
           viewport: { width: 390, height: 844 },
           colorScheme: "dark",
@@ -1321,8 +1317,8 @@ test(
         }
         await guestPage.getByText("You’re all set!",{exact:true}).waitFor();
         assert.equal(await guestPage.getByRole("link",{name:"Get WhatsApp updates"}).count(),0);
-        assert.equal(await guestPage.getByRole("checkbox").count(),0); // Review preference is collapsed for subscribers.
-        feedbackEditable=false; await guestPage.reload();
+        assert.equal(await guestPage.getByRole("checkbox").count(),0); // No review-preference control remains.
+        await guestPage.reload();
         await guestPage.getByText("You’re all set!",{exact:true}).waitFor();
         assert.equal(await guestPage.getByRole("checkbox").count(),0);
         if(screenshots) await guestPage.screenshot({path:path.join(screenshots,"whatsapp-updates-enabled.png"),fullPage:true});
@@ -1332,9 +1328,8 @@ test(
         subscriptionSubscribed=true;
         await guestPage.getByText("You’re all set!",{exact:true}).waitFor();
         assert.equal(await guestPage.getByRole("link",{name:"Get WhatsApp updates"}).count(),0);
-        subscriptionSubscribed=true; feedbackEditable=true;
+        subscriptionSubscribed=true;
         assert.equal(submittedBooking.whatsapp_confirmation_consent, false);
-        assert.equal(submittedBooking.whatsapp_feedback_consent, false);
         await guestContext.close();
       }
       const seatedStaff=await browser.newPage();
