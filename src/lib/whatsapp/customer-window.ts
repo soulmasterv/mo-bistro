@@ -1,6 +1,5 @@
 import "server-only";
 import { whatsappPhoneId } from "@/lib/whatsapp/kapso";
-import {confirmationEstimate} from '@/lib/advanced/estimates';
 import type { Sql, TransactionSql } from "postgres";
 import {
   liveSendingEnabled,
@@ -65,7 +64,6 @@ export async function sendWindowNotification(
   const prefix = {
     confirmation: "WHATSAPP_CONFIRMATION",
     almost_ready: "WHATSAPP_ALMOST_READY",
-    review: "WHATSAPP_REVIEW",
     eta_update: "WHATSAPP_ETA_UPDATE",
     seated: "WHATSAPP_SEATED",
   }[job.kind];
@@ -77,10 +75,7 @@ export async function sendWindowNotification(
     : job.kind === "almost_ready"
     ? "Hi {name}, your table for Mo Bistro booking #{booking_id} is expected to be ready in about 10 minutes. Please stay nearby; reception will confirm when your table is ready."
     : job.kind === "seated"
-    ? "You're seated. Enjoy your meal at Mo Bistro!"
-    : job.kind === "review"
-    ? "Thank you for joining us at Mo Bistro, {name}! We hope you're enjoying your visit. Our review page is coming soon."
-    : undefined);
+    ? "You're seated. Enjoy your meal at Mo Bistro!"    : undefined);
   if (open && text) {
     const etaMinutes = booking.eta_at
       ? String(Math.max(1, Math.ceil((new Date(booking.eta_at).getTime() - Date.now()) / 60_000)))
@@ -106,18 +101,6 @@ export async function sendWindowNotification(
         state: "skipped",
         error: "confirmation_subscription_copy_missing",
       };
-    if (job.kind === "review") {
-      if (body.length > 1024)
-        return { state: "skipped", error: "notification_text_invalid" };
-      // Temporary reply button: no URL, review submission or subscription action.
-      return requestMetaTemplate({
-        messaging_product: "whatsapp", to: booking.phone, type: "interactive",
-        biz_opaque_callback_data: job.id,
-        interactive: { type: "button", body: { text: body }, action: { buttons: [
-          { type: "reply", reply: { id: "review_placeholder", title: "Leave a review" } },
-        ] } },
-      });
-    }
     return requestMetaTemplate({
       messaging_product: "whatsapp",
       to: booking.phone,
