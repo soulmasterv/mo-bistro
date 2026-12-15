@@ -21,7 +21,16 @@ export async function GET() {
         } catch {}
       });
       return Response.json(parties, { headers: privateHeaders });
-    } catch {
+    } catch (error) {
+      const errorCode =
+        typeof error === "object" && error !== null && "code" in error
+          ? error.code
+          : undefined;
+      console.error("[pilot/queue] GET failed", {
+        name: error instanceof Error ? error.name : "UnknownError",
+        message: error instanceof Error ? error.message : "Non-Error exception",
+        code: typeof errorCode === "string" ? errorCode : undefined,
+      });
       return pilotUnavailable();
     }
   });
