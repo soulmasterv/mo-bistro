@@ -50,7 +50,6 @@ const schema = z.object({
   special_requests: z.string().trim().max(250).default(""),
   qr_code: z.string().optional(),
   whatsapp_confirmation_consent: z.boolean().default(false),
-  whatsapp_feedback_consent: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {
