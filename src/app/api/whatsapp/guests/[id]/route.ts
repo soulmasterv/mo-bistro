@@ -21,7 +21,7 @@ export async function GET(
     return Response.json({ available: false }, { headers });
   try {
     const [row] =
-      await getPostgres()`SELECT c.confirmation_consent,c.feedback_consent,c.subscribed_at,c.unsubscribed_at,p.opted_out_at
+      await getPostgres()`SELECT c.confirmation_consent,c.subscribed_at,c.unsubscribed_at,p.opted_out_at
    FROM guests g LEFT JOIN whatsapp_booking_consents c ON c.guest_id=g.id
    LEFT JOIN whatsapp_contact_preferences p ON p.phone=c.phone WHERE g.id=${id}`;
     if (!row)
@@ -36,7 +36,6 @@ export async function GET(
         subscribed: !!row.subscribed_at && !optedOut,
         opted_out: optedOut,
         confirmation_consent: !!row.confirmation_consent,
-        feedback_consent: !!row.feedback_consent,
       },
       { headers },
     );
