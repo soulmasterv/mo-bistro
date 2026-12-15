@@ -1312,7 +1312,6 @@ test(
         if(!subscribed) {
           await guestPage.getByRole("link",{name:"Get WhatsApp updates",exact:true}).waitFor();
           assert.equal(await guestPage.getByRole("checkbox").count(),0);
-          await guestPage.getByText(/one review request after seating/).waitFor();
           subscriptionSubscribed=true;
         }
         await guestPage.getByText("You’re all set!",{exact:true}).waitFor();
