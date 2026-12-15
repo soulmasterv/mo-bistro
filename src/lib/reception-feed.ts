@@ -17,7 +17,7 @@ export function createReceptionFeed(options:Options){
   if(timer)options.clearTimeout(timer);
   timer=null;
   if(!active||stopped||!options.visible())return;
-  const delay=failures?Math.min(60000,5000*2**Math.min(failures,4))*(.8+options.random()*.4):5000;
+  const delay=failures?Math.min(60000,5000*2**Math.min(failures,4))*(.8+options.random()*.4):10000;
   timer=options.setTimeout(()=>{void refresh().catch(()=>{});},Math.max(delay,retryAt-options.now()));
  }
  async function refresh(invalidate=false):Promise<void>{
