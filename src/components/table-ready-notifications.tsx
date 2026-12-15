@@ -99,7 +99,7 @@ export default function TableReadyNotifications() {
       if (document.visibilityState === "visible") {
         void checkTables();
       }
-    }, 5000);
+    }, 10000);
 
     return () => {
       active = false;
