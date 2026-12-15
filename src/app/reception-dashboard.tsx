@@ -136,7 +136,7 @@ export default function Home() {
     const initial = window.setTimeout(() => void loadGuests(), 0);
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void loadGuests();
-    }, 5000);
+    }, 10000);
     const onTablesChanged = () => {
       void loadGuests(true);
     };
