@@ -19,7 +19,7 @@ for (const actor of [null, { id: 2, role: "waiter" }])
       assert.equal(h.queries.length, 0);
     },
   );
-test("WhatsApp status exposes consent without tokens, writes or provider calls", async () => {
+test("WhatsApp status exposes subscription state without tokens, writes or provider calls", async () => {
   const h = setup({
     query: () => [
       {
@@ -27,7 +27,6 @@ test("WhatsApp status exposes consent without tokens, writes or provider calls",
         unsubscribed_at: null,
         opted_out_at: null,
         confirmation_consent: true,
-        feedback_consent: true,
       },
     ],
   });
@@ -41,7 +40,6 @@ test("WhatsApp status exposes consent without tokens, writes or provider calls",
     subscribed: true,
     opted_out: false,
     confirmation_consent: true,
-    feedback_consent: true,
   });
   assert.equal(h.queries.length, 1);
   assert.match(h.queries[0].query, /^SELECT /);
@@ -52,7 +50,6 @@ test("STOP overrides subscription and missing integration performs no SQL", asyn
       {
         subscribed_at: "2026-10-12",
         opted_out_at: "2026-10-12",
-        feedback_consent: true,
       },
     ],
   });
