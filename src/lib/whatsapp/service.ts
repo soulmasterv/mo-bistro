@@ -143,11 +143,17 @@ export async function deliverNotification(id: string, revision: number): Promise
   const sql = getPostgres();
   const claimed = await sql`UPDATE whatsapp_notifications SET status='sending',attempts=attempts+1,updated_at=NOW()
     WHERE id=${id} AND revision=${revision} AND status IN ('pending','scheduled') AND due_at<=NOW()
-    RETURNING guest_id`;
+    RETURNING guest_id,kind`;
   if (!claimed.length) {
     const [early] = await sql`SELECT due_at,status,revision FROM whatsapp_notifications WHERE id=${id}`;
     return early && early.revision === revision && ["pending","scheduled"].includes(early.status) &&
       new Date(early.due_at).getTime() > Date.now() ? "retry" : "done";
+  }
+  // Retired review jobs may still arrive through the outbox or an old QStash callback.
+  if (claimed[0].kind === "review") {
+    await sql`UPDATE whatsapp_notifications SET status='skipped',last_error='feature_retired',updated_at=NOW()
+      WHERE id=${id} AND revision=${revision} AND status='sending'`;
+    return "done";
   }
   // Claim is durable before network work. A transaction failure leaves 'sending', not a resendable job.
   return sql.begin(async tx => {
