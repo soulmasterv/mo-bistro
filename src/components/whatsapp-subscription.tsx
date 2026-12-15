@@ -4,8 +4,6 @@ import { MessageCircle, Phone } from "lucide-react";
 type Subscription = {
   available: boolean;
   subscribed?: boolean;
-  feedbackConsent?: boolean;
-  feedbackEditable?: boolean;
   url?: string | null;
 };
 export default function WhatsappSubscription({
@@ -62,7 +60,7 @@ export default function WhatsappSubscription({
         </p>
       ) : (
         <p className="guest-small-note">
-          Includes booking updates and one review request after seating.
+          Includes booking confirmations and waitlist updates.
         </p>
       )}
       {!subscription.subscribed && allowSubscribe && subscription.url && (
@@ -82,9 +80,6 @@ export default function WhatsappSubscription({
         </a>
       )}
       {!subscription.subscribed && awaitingReply && <p role="status" className="guest-small-note">Waiting for WhatsApp confirmation…</p>}
-      {subscription.subscribed && subscription.feedbackConsent && (
-        <p className="guest-review-status">After you’re seated, we’ll ask how your visit went.</p>
-      )}
     </section>
   );
 }
