@@ -1,3 +1,7 @@
+# Retired: temporary interactive review request
+
+<escape>**Retired on the stabilization/preview branch.**</escape> The application no longer schedules or sends review-request messages. The historical implementation details below are retained only as an audit record and must not be treated as current behavior.
+
 # Temporary interactive review request
 
 The review destination is not ready. At the existing `seated_at + 60 minutes` due time, an eligible subscribed guest with review consent receives an interactive reply-button message inside the verified 24-hour customer window.
