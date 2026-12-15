@@ -22,7 +22,7 @@ Mo Bistro manages a restaurant waitlist. Guests register their party, keep a pri
 | Named tables and anonymous area capacity | Yes | Not exposed in Pilot |
 | Waiter workspace and table-ready approvals | Yes, configurable | Not exposed |
 | Staff management | Manager workflow | Minimal operational management; old platform APIs are blocked |
-| WhatsApp | Subscription acknowledgement, configured readiness/ETA/reminders, seated courtesy, optional review | Subscription acknowledgement, table-ready alert, eligible seated courtesy |
+| WhatsApp | Subscription acknowledgement, configured readiness/ETA/reminders, seated courtesy | Subscription acknowledgement, table-ready alert, eligible seated courtesy |
 | Historical measurement export | Separate operational tools | Authorized export API exists even when the menu entry is hidden |
 
 Pilot is deliberately constrained by an address allowlist in `src/lib/pilot/config.ts`. Similar files existing on disk does not mean both versions expose their features.
@@ -35,10 +35,10 @@ Advanced public registration checks pause status, scheduled Cairo hours, cutoff 
 ## Messages are conditional
 Opening WhatsApp is not subscription. The guest must send the prepared message; the signed inbound webhook associates the exact booking with the correct business number. Test mode simulates delivery. Live flags, consent, an open customer-service window and Preview recipient restrictions can prevent delivery even when a row says subscribed. “Delivered” for a webhook means the app accepted the webhook, not that an outbound WhatsApp message reached the guest.
 
-The seated courtesy is: “You're seated. Enjoy your meal at Mo Bistro!” It is one eligible message per booking, with a short freshness window. Older Pilot opt-ins requesting only a table-ready alert do not silently gain seating-message consent. Advanced reviews have their own consent and timing; seating does not imply review permission.
+The seated courtesy is: “You're seated. Enjoy your meal at Mo Bistro!” It is one eligible message per booking, with a short freshness window. Older Pilot opt-ins requesting only a table-ready alert do not silently gain seating-message consent. Review-request automation and historical wait predictions have been retired; neither is part of the current guest journey.
 
 ## Configuration and boundaries
-Scheduled hours are optional, use Africa/Cairo, and support service crossing midnight. A manual pause remains an operational override. Advanced’s `EDIT_FEATURES=true` enables the manager feature page; the reviewed page currently toggles the Waiter workspace, not every imagined feature. Separate Advanced environment flags gate the optional table editor, count override, wait-history estimate and reminders. Do not document planned toggles as implemented.
+Scheduled hours are optional, use Africa/Cairo, and support service crossing midnight. A manual pause remains an operational override. Advanced’s `EDIT_FEATURES=true` enables the manager feature page; the reviewed page currently toggles the Waiter workspace, not every imagined feature. Separate Advanced environment flags gate the optional table editor, count override, operational reminders. Do not document planned toggles as implemented.
 
 ## Study exercise
 Register a synthetic party in a test environment. Find its status transition in `src/app/api/guests/[id]/route.ts`. Call it, verify it retains its position, then seat it. Explain which user action changed the database and which message could be queued. Acceptance means a duplicate click cannot seat twice or send twice, and a guest cannot view another booking by guessing its ID.
