@@ -4,7 +4,7 @@ import {load} from "./handler-harness.mjs";
 const base={MO_BISTRO_DB:"postgres",WHATSAPP_ENABLED:"true",WHATSAPP_MODE:"live",WHATSAPP_ALLOW_LIVE_SEND:"true",WHATSAPP_WINDOW_TEXT_ENABLED:"true",VERCEL_ENV:"preview",WHATSAPP_TEST_RECIPIENT:"201000000000",META_WHATSAPP_PHONE_NUMBER_ID:"1234",WHATSAPP_ASSOCIATION_SECRET:"synthetic-association-secret-long-enough",WHATSAPP_ALMOST_READY_TEXT:"Hi {name}, your booking {booking_id} is almost ready."};
 function setup(options={}) {
  const state={open:true,claimed:false,status:"pending",providerResult:{state:"sent",messageId:"mock-id"},...options};const calls=[],queries=[];
- const booking={id:"notification-id",kind:"almost_ready",guest_id:1,revision:1,attempts:1,phone:"201000000000",name:"Guest",confirmation_consent:true,feedback_consent:true,subscribed_at:new Date(),unsubscribed_at:null,opted_out_at:null,guest_status:"waiting",eta_at:new Date(Date.now()+5*60000),seated_at:null,subscription_expires_at:new Date(Date.now()+86400000),tracking_token_hash:"hash",...options.booking};
+ const booking={id:"notification-id",kind:"almost_ready",guest_id:1,revision:1,attempts:1,phone:"201000000000",name:"Guest",confirmation_consent:true,subscribed_at:new Date(),unsubscribed_at:null,opted_out_at:null,guest_status:"waiting",eta_at:new Date(Date.now()+5*60000),seated_at:null,subscription_expires_at:new Date(Date.now()+86400000),tracking_token_hash:"hash",...options.booking};
  const sql=async(strings,...values)=>{const q=strings.join("?");queries.push({q,values});
   if(q.includes("UPDATE whatsapp_notifications SET status='sending'")){if(state.claimed)return [];state.claimed=true;return [{guest_id:1}];}
   if(q.includes("SELECT due_at,status"))return [{status:state.status,due_at:new Date(Date.now()-60000),revision:1}];
@@ -28,7 +28,7 @@ test("open verified window sends existing event as text once and logs delivery",
 });
 
 test('seated courtesy sends once only to a subscribed seated guest',async()=>{
- const h=setup({booking:{kind:'seated',guest_status:'seated',seated_at:new Date(),eta_at:null,feedback_consent:false}});
+ const h=setup({booking:{kind:'seated',guest_status:'seated',seated_at:new Date(),eta_at:null}});
  await h.service.deliverNotification('notification-id',1);
  await h.service.deliverNotification('notification-id',1);
  assert.equal(h.calls.length,1);
@@ -83,38 +83,9 @@ test("subscribed confirmation acknowledges the waitlist once without another sub
  assert.ok(!h.calls[0].text.body.includes('SUBSCRIBE 1'));
  assert.ok(!h.calls[0].text.body.includes('{'));
 });
-test("review due after seating sends one placeholder reply button, with no URL",async()=>{
- const booking={kind:'review',guest_status:'seated',seated_at:new Date(Date.now()-3600001)};
- const h=setup({booking});
- await h.service.deliverNotification('notification-id',1);
- await h.service.deliverNotification('notification-id',1);
- assert.equal(h.calls.length,1);
- const payload=h.calls[0];
- assert.equal(payload.type,'interactive');
- assert.equal(payload.biz_opaque_callback_data,'notification-id');
- assert.equal(payload.interactive.type,'button');
- assert.match(payload.interactive.body.text,/review page is coming soon/);
- assert.doesNotMatch(payload.interactive.body.text,/UNSUBSCRIBE|STOP/);
- assert.equal(payload.interactive.action.buttons.length,1);
- assert.equal(payload.interactive.action.buttons[0].type,'reply');
- assert.equal(payload.interactive.action.buttons[0].reply.id,'review_placeholder');
- assert.equal(payload.interactive.action.buttons[0].reply.title,'Leave a review');
- assert.ok(!JSON.stringify(payload).includes('https://'));
- const early=setup({booking:{...booking,seated_at:new Date()}});
- await early.service.deliverNotification('notification-id',1);
- assert.equal(early.calls.length,0);
- const closed=setup({booking,open:false});
- await closed.service.deliverNotification('notification-id',1);
- assert.equal(closed.calls.length,0);
- assert.equal(closed.state.status,'skipped');
- const long=setup({booking,env:{WHATSAPP_REVIEW_TEXT:'x'.repeat(1025)}});
- await long.service.deliverNotification('notification-id',1);
- assert.equal(long.calls.length,0);
- assert.equal(long.state.status,'skipped');
-});
 
 test("missing consent, STOP and unsubscribe block open-window sends",async()=>{
- for(const booking of [{subscribed_at:null},{opted_out_at:new Date()},{unsubscribed_at:new Date()},{kind:"confirmation",confirmation_consent:false},{kind:"review",guest_status:"seated",seated_at:new Date(Date.now()-3600000),feedback_consent:false}]) {
+ for(const booking of [{subscribed_at:null},{opted_out_at:new Date()},{unsubscribed_at:new Date()},{kind:"confirmation",confirmation_consent:false}]) {
  const h=setup({booking});await h.service.deliverNotification("notification-id",1);assert.equal(h.calls.length,0);
  }
 });
