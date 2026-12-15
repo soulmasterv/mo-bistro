@@ -58,7 +58,7 @@ export default function ReceptionServiceStrip() {
       if (controller === current) controller = null;
     }
     const initial = window.setTimeout(() => void refresh(), 0);
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 5000);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 10000);
     const changed = () => void refresh(true);
     window.addEventListener("mo-bistro-tables-changed", changed);
     return () => { controller?.abort(); window.clearTimeout(initial); window.clearInterval(timer); window.removeEventListener("mo-bistro-tables-changed", changed); };
