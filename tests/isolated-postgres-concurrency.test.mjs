@@ -56,7 +56,7 @@ test("actual isolated PostgreSQL booking, permits, seating and queue concurrency
     const [tableOne,tableTwo]=tableIds;
     const mocks={"@/lib/postgres-db":{getPostgres:()=>sql},"@/lib/staff-auth":{},"@/lib/staff-auth-postgres":{},
       "@/lib/guest-tracking":{newTrackingToken:()=>randomBytes(32).toString("hex"),hashTrackingToken:token=>createHash("sha256").update(token).digest("hex")},
-      "@/lib/whatsapp/policy":{whatsappEnabled:()=>false},"@/lib/whatsapp/service":{recordBookingConsent:async()=>{},scheduleReview:async()=>{}}};
+      "@/lib/whatsapp/policy":{whatsappEnabled:()=>false},"@/lib/whatsapp/service":{recordBookingConsent:async()=>{}}};
     const {createBookingPostgres:create}=load("src/lib/booking-creation.ts",mocks);
     const named=load("src/lib/seating-postgres.ts",mocks),simple=load("src/lib/simple-table-postgres.ts",mocks);
     const h=harness({actor:{id:actorId,username:"synthetic",role:"manager"}});
