@@ -4,7 +4,7 @@ import { recordPreviewInbound, recordPreviewDelivery } from "@/lib/whatsapp/prev
 import { recordCustomerWindow } from "@/lib/whatsapp/customer-window";
 import { getPostgres } from "@/lib/postgres-db";
 import { hashCode, isStop, normalizePhone, parseSubscription, safeEqual, shortSubscriptionCode, subscriptionCode } from "@/lib/whatsapp/policy";
-import { queueNotification, scheduleAlmostReady, scheduleReview } from "@/lib/whatsapp/service";
+import { queueNotification, scheduleAlmostReady } from "@/lib/whatsapp/service";
 
 type InboundMessage = { id: string; from: string; timestamp: string; type: string;
   text?: { body?: string }; button?: { payload?: string }; context?: { id?: string } };
@@ -46,7 +46,7 @@ export async function processMetaWebhook(payload: MetaPayload) {
         if (stopped) {
           await tx`INSERT INTO whatsapp_contact_preferences (phone,opted_out_at) VALUES (${phone},NOW())
             ON CONFLICT (phone) DO UPDATE SET opted_out_at=NOW()`;
-          await tx`UPDATE whatsapp_booking_consents SET unsubscribed_at=NOW(),feedback_consent=FALSE WHERE phone=${phone}`;
+          await tx`UPDATE whatsapp_booking_consents SET unsubscribed_at=NOW() WHERE phone=${phone}`;
           await tx`UPDATE whatsapp_notifications SET status='skipped',revision=revision+1,updated_at=NOW()
             WHERE guest_id IN (SELECT guest_id FROM whatsapp_booking_consents WHERE phone=${phone})
               AND status IN ('pending','scheduled')`;
@@ -84,16 +84,11 @@ export async function processMetaWebhook(payload: MetaPayload) {
           ON CONFLICT (phone) DO UPDATE SET opted_out_at=NULL`;
         await tx`UPDATE whatsapp_booking_consents SET subscribed_at=COALESCE(subscribed_at,NOW()),
           unsubscribed_at=NULL,confirmation_consent=TRUE,subscribed_message_id=${message.id} WHERE guest_id=${booking.guest_id}`;
-        // New displayed opt-in includes one review. Legacy commands retain their saved choice.
-        if (message.type === "text" && subscription.reviews) await tx`UPDATE whatsapp_booking_consents
-          SET feedback_consent=TRUE,consent_recorded_at=NOW(),consent_version='whatsapp-bundled-review-v1-2026-10-15'
-          WHERE guest_id=${booking.guest_id}`;
         await tx`UPDATE whatsapp_inbound_events SET guest_id=${booking.guest_id},action='subscribe' WHERE message_id=${message.id}`;
         // One acknowledgement per booking; retries/resubscriptions cannot rearm a completed send.
         if (!booking.subscribed_at && ["waiting","called"].includes(booking.status))
           await queueNotification(tx,booking.guest_id,"confirmation",new Date());
         await scheduleAlmostReady(tx,booking.guest_id,booking.eta_at ? new Date(booking.eta_at) : null);
-        if (booking.seated_at) await scheduleReview(tx,booking.guest_id,new Date(booking.seated_at));
       });
     }
     for (const status of value.statuses || []) {
