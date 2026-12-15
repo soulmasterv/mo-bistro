@@ -1,3 +1,5 @@
+> **Scope update:** Automatic wait-time prediction (`ADV_WA_WAIT_ESTIMATE`) and its history-based estimate engine have been retired. The old test/configuration instructions below are historical only; do not configure or re-enable those flags. The operational reminder and table features remain separate.
+
 # Advanced Preview feature checks
 
 Scope: `feature/mo-bistro-ui-rebuild` only. No pilot code, Development deployment, or inbound/STOP webhook changes.
