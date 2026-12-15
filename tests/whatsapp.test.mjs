@@ -253,6 +253,19 @@ function check(name, fn) {
   cases.push([name, fn]);
 }
 check(
+  "legacy queued review jobs are skipped without contacting WhatsApp",
+  async () => {
+    const b = await booking();
+    const [job] = await sql`INSERT INTO whatsapp_notifications(id,guest_id,kind,due_at)
+      VALUES (${randomUUID()},${b.id},'review',NOW()-INTERVAL '1 second') RETURNING id,revision`;
+    assert.equal(await service.deliverNotification(job.id, job.revision), "done");
+    const [stored] = await sql`SELECT status,last_error FROM whatsapp_notifications WHERE id=${job.id}`;
+    assert.equal(stored.status, "skipped");
+    assert.equal(stored.last_error, "feature_retired");
+    assert.equal(networkCalls, 0);
+  },
+);
+check(
   "feature disabled by default: no consent DB calls or provider sends",
   async () => {
     delete env.WHATSAPP_ENABLED;
