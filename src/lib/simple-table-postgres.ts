@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { getPostgres } from "@/lib/postgres-db";
 import type { TransactionSql } from "postgres";
 import { whatsappEnabled } from "@/lib/whatsapp/policy";
-import { scheduleReview, scheduleSeated } from "@/lib/whatsapp/service";
+import { scheduleSeated } from "@/lib/whatsapp/service";
 export type Area = "indoor" | "outdoor";
 export type SimpleCapacity = {
   area: Area;
@@ -106,7 +106,6 @@ export async function assignSimpleTable(
       seated_at=COALESCE(seated_at,NOW()),updated_at=CURRENT_TIMESTAMP WHERE id=${guestId} RETURNING seated_at`;
     if (whatsappEnabled()) {
       await scheduleSeated(tx,guestId);
-      await scheduleReview(tx,guestId,new Date(seated.seated_at));
     }
     await tx`INSERT INTO simple_table_events(operation_id,area,kind,actor_id,guest_id)
       VALUES (${randomUUID()},${area},'occupied',${actorId},${guestId})`;
