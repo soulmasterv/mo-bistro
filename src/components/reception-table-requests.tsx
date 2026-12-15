@@ -181,7 +181,7 @@ export default function ReceptionTableRequests() {
     void refresh();
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
-    }, 3000);
+    }, 10000);
     const onChanged = (event: Event) => {
       if ((event as CustomEvent).detail !== "reception-requests")
         void refresh(true);
