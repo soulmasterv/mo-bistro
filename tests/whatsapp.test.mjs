@@ -252,15 +252,25 @@ function check(name, fn) {
   cases.push([name, fn]);
 }
 check(
-  "legacy queued review jobs are skipped without contacting WhatsApp",
+  "legacy review jobs are retired from the outbox and stale callbacks cannot send",
   async () => {
-    const b = await booking();
-    const [job] = await sql`INSERT INTO whatsapp_notifications(id,guest_id,kind,due_at)
-      VALUES (${randomUUID()},${b.id},'review',NOW()-INTERVAL '1 second') RETURNING id,revision`;
-    assert.equal(await service.deliverNotification(job.id, job.revision), "done");
-    const [stored] = await sql`SELECT status,last_error FROM whatsapp_notifications WHERE id=${job.id}`;
-    assert.equal(stored.status, "skipped");
-    assert.equal(stored.last_error, "feature_retired");
+    const claimedBooking = await booking();
+    const [claimedJob] = await sql`INSERT INTO whatsapp_notifications(id,guest_id,kind,due_at)
+      VALUES (${randomUUID()},${claimedBooking.id},'review',NOW()-INTERVAL '1 second') RETURNING id,revision`;
+    assert.equal(await service.deliverNotification(claimedJob.id, claimedJob.revision), "done");
+    const [claimed] = await sql`SELECT status,last_error FROM whatsapp_notifications WHERE id=${claimedJob.id}`;
+    assert.equal(claimed.status, "skipped");
+    assert.equal(claimed.last_error, "feature_retired");
+
+    const queuedBooking = await booking();
+    const [queuedJob] = await sql`INSERT INTO whatsapp_notifications(id,guest_id,kind,due_at)
+      VALUES (${randomUUID()},${queuedBooking.id},'review',NOW()+INTERVAL '1 hour') RETURNING id,revision`;
+    await service.dispatchOutbox();
+    const [queued] = await sql`SELECT status,last_error,revision FROM whatsapp_notifications WHERE id=${queuedJob.id}`;
+    assert.equal(queued.status, "skipped");
+    assert.equal(queued.last_error, "feature_retired");
+    assert.equal(queued.revision, queuedJob.revision + 1);
+    assert.equal(await service.deliverNotification(queuedJob.id, queuedJob.revision), "done");
     assert.equal(networkCalls, 0);
   },
 );
