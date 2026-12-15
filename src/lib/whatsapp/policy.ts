@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export type NotificationKind = "confirmation" | "almost_ready" | "review" | "eta_update" | "seated";
+export type NotificationKind = "confirmation" | "almost_ready" | "eta_update" | "seated";
 export const CONSENT_VERSION = "whatsapp-v2-2026-10-12";
 export function whatsappEnabled() {
   return process.env.WHATSAPP_ENABLED === "true" && process.env.MO_BISTRO_DB === "postgres";
@@ -46,20 +46,20 @@ export function parseSubscription(message: string) {
   if (friendly) {
     const guestId = Number(friendly[1]);
     return Number.isSafeInteger(guestId) && guestId > 0
-      ? { guestId, code: friendly[2].toLowerCase(), reviews: true, short: true } : null;
+      ? { guestId, code: friendly[2].toLowerCase(), short: true } : null;
   }
   const match = /^(?:subscribe:|SUBSCRIBE\s+)(\d+)(?::|\s+)([a-f0-9]{64})(?:\s+(REVIEWS))?$/i.exec(message.trim());
   if (!match || !Number.isSafeInteger(Number(match[1])) || Number(match[1]) < 1) return null;
-  return { guestId: Number(match[1]), code: match[2].toLowerCase(), reviews: !!match[3], short: false };
+  return { guestId: Number(match[1]), code: match[2].toLowerCase(), short: false };
 }
 export function isStop(text: string) {
   return /^(stop|unsubscribe|cancel updates|إلغاء|الغاء)$/iu.test(text.trim());
 }
 export function dueTime(kind: NotificationKind, reference: Date) {
-  return new Date(reference.getTime() + (kind === "review" ? 60 : kind === "almost_ready" ? -10 : 0) * 60_000);
+  return new Date(reference.getTime() + (kind === "almost_ready" ? -10 : 0) * 60_000);
 }
 export type Eligibility = {
-  kind: NotificationKind; confirmation_consent: boolean; feedback_consent: boolean;
+  kind: NotificationKind; confirmation_consent: boolean;
   subscribed_at: Date | null; unsubscribed_at: Date | null; opted_out_at: Date | null;
   guest_status: string; eta_at: Date | null; seated_at: Date | null;
 };
@@ -69,7 +69,6 @@ export function eligible(row: Eligibility) {
   if (!row.subscribed_at) return false;
   if (row.kind === "seated") return row.confirmation_consent && row.guest_status === "seated" &&
     !!row.seated_at && new Date(row.seated_at).getTime() > Date.now()-15*60_000;
-  if (row.kind === "review") return row.feedback_consent && row.guest_status === "seated" && !!row.seated_at;
   return ["waiting", "called"].includes(row.guest_status) && !!row.eta_at;
 }
 export function callbackUrl(path: string) {
