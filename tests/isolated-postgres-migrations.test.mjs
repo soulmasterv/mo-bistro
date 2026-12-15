@@ -115,7 +115,7 @@ test("unmodified migration sequence supports fixtures and serial seating/release
     const sql=adapter(database),{actorId,tableIds}=await seedQaFixtures(sql);
     assert.equal(actorId,41);assert.deepEqual(tableIds,[101,102]);
     assert.equal((await sql`SELECT COUNT(*)::integer AS count FROM simple_table_capacity`)[0].count,2);
-    const mocks={"@/lib/postgres-db":{getPostgres:()=>sql},"@/lib/whatsapp/policy":{whatsappEnabled:()=>false},"@/lib/whatsapp/service":{scheduleReview:async()=>{}}};
+    const mocks={"@/lib/postgres-db":{getPostgres:()=>sql},"@/lib/whatsapp/policy":{whatsappEnabled:()=>false}};
     const named=load("src/lib/seating-postgres.ts",mocks),simple=load("src/lib/simple-table-postgres.ts",mocks);
     const [guest]=await sql`INSERT INTO guests(name,phone,party_size) VALUES ('Synthetic','01000000001',2) RETURNING id`;
     await named.assignTablePostgres(guest.id,tableIds[0]);
