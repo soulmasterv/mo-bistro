@@ -1,3 +1,5 @@
+> **Historical implementation note:** The review-request event described in this document has been retired. Customer-window handling remains active for supported confirmation, ETA, almost-ready and seated messages. No review message is scheduled or delivered.
+
 # Window-aware automatic WhatsApp notifications
 
 Local implementation on feature/mo-bistro-ui-rebuild. No environment values, databases or deployment were changed, and no message was sent.
