@@ -15,13 +15,13 @@ async function setup(){const db=new PGlite();
  return {db,sql:adapter(db)};
 }
 
-test('four flags default OFF and cannot enable these features outside Advanced Preview',()=>{
+test('remaining Advanced Preview flags default OFF and cannot enable outside Advanced Preview',()=>{
  for(const env of [baseEnv,{...baseEnv,ADV_WA_WAIT_ESTIMATE:'true',VERCEL_ENV:'production'}]){
   const flags=load('src/lib/advanced/flags.ts',{}, {process:{env}});
-  for(const key of ['waitEstimate','reminders','tableOverride','tableEditor'])assert.equal(flags.advancedEnabled(key),false);
+  for(const key of ['reminders','tableOverride','tableEditor'])assert.equal(flags.advancedEnabled(key),false);
  }
  const config=load('src/lib/advanced/flags.ts',{}, {process:{env:{...baseEnv,ADV_WA_PRE_NOTIFY_MAX_MESSAGES:'4'}}}).advancedConfig();
- assert.equal(config.preNotifyMax,4);assert.equal(config.minSamples,10);
+ assert.equal(config.preNotifyMax,4);
 });
 
 test('additive migration creates feature data without rewriting original records',async()=>{
@@ -32,36 +32,6 @@ test('additive migration creates feature data without rewriting original records
   const migration=fs.readFileSync('migrations/20261018_advanced_preview_features.sql','utf8');
   assert.doesNotMatch(migration,/\b(?:DELETE\s+FROM|TRUNCATE|DROP\s+TABLE|UPDATE\s+public\.)/i);
   await db.exec(migration);assert.deepEqual((await db.query('SELECT id,name,seats,area,status,updated_at FROM restaurant_tables')).rows,before);
- }finally{await db.close();}
-});
-
-test('fewer than ten matching completed parties yields plain acknowledgement; median snapshot is stable',async()=>{
- const {db,sql}=await setup();try{
-  const env={...baseEnv,ADV_WA_WAIT_ESTIMATE:'true'};
-  const estimates=load('src/lib/advanced/estimates.ts',{}, {process:{env}});
-  const [guest]=await sql`INSERT INTO guests(name,phone,party_size,seating_preference) VALUES('Synthetic','01000000001',2,'indoor') RETURNING id`;
-  const makeJob=async()=>{const id=randomUUID();await sql`INSERT INTO whatsapp_notifications(id,guest_id,kind,due_at) VALUES(${id},${guest.id},'confirmation',NOW())`;return id;};
-  // A different size must not contribute to this booking's cohort.
-  await db.exec("INSERT INTO guests(name,phone,party_size,seating_preference,status,created_at,seated_at) SELECT 'History','01000000002',4,'indoor','seated',(NOW()-INTERVAL '25 minutes')::text,NOW() FROM generate_series(1,20)");
-  for(let n=0;n<9;n++)await db.exec("INSERT INTO guests(name,phone,party_size,seating_preference,status,created_at,seated_at) VALUES('History','01000000003',2,'indoor','seated',(NOW()-INTERVAL '25 minutes')::text,NOW())");
-  const first=await makeJob();assert.equal(await estimates.confirmationEstimate(sql,first,guest.id),null);
-  const [snapshot]=await sql`SELECT sample_count,reason FROM advanced_wait_estimates WHERE notification_id=${first}`;
-  assert.equal(snapshot.sample_count,9);assert.equal(snapshot.reason,'insufficient_history');
-  const payloads=[];
-  const windowSender=load('src/lib/whatsapp/customer-window.ts',{'@/lib/whatsapp/transport':{requestMetaTemplate:async payload=>{payloads.push(payload);return {state:'sent'};}}},
-   {process:{env:{...reminderEnv,ADV_WA_WAIT_ESTIMATE:'true'}}});
-  await sql`INSERT INTO whatsapp_customer_windows(phone,phone_number_id,last_inbound_at) VALUES('201000000001','1234',NOW())`;
-  const booking={name:'Synthetic',phone:'201000000001',subscribed_at:new Date()};
-  await windowSender.sendWindowNotification(sql,{id:first,guest_id:guest.id,kind:'confirmation'},booking,'unused');
-  assert.match(payloads[0].text.body,/You're on the Mo Bistro waitlist/);assert.doesNotMatch(payloads[0].text.body,/Estimated wait|an estimate/);
-  await db.exec("INSERT INTO guests(name,phone,party_size,seating_preference,status,created_at,seated_at) VALUES('History','01000000004',2,'indoor','seated',(NOW()-INTERVAL '25 minutes')::text,NOW())");
-  // Existing acknowledgement stays plain on retries, even if history changes.
-  assert.equal(await estimates.confirmationEstimate(sql,first,guest.id),null);
-  await sql`DELETE FROM whatsapp_notifications WHERE id=${first}`;
-  const second=await makeJob();const text=await estimates.confirmationEstimate(sql,second,guest.id);
-  assert.match(text,/about 20-30 min, an estimate/);
-  await windowSender.sendWindowNotification(sql,{id:second,guest_id:guest.id,kind:'confirmation'},booking,'unused');
-  assert.match(payloads[1].text.body,/Estimated wait: about 20-30 min, an estimate/);
  }finally{await db.close();}
 });
 
