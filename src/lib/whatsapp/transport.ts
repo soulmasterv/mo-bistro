@@ -9,7 +9,6 @@ export function templatePayload(job: { id: string; kind: NotificationKind; guest
   if (job.kind === "seated") throw new Error("Seated notifications require an open text window");
   const keys: Record<Exclude<NotificationKind,"seated">, string> = {
     confirmation: "WHATSAPP_CONFIRMATION_TEMPLATE", almost_ready: "WHATSAPP_ALMOST_READY_TEMPLATE",
-    review: "WHATSAPP_REVIEW_TEMPLATE",
     eta_update: "WHATSAPP_ETA_UPDATE_TEMPLATE",
   };
   const name = process.env[keys[job.kind]];
@@ -84,10 +83,7 @@ export async function sendTemplate(payload: ReturnType<typeof templatePayload>):
 
 // Internal transport shared by the normal policy-gated sender and isolated Preview test.
 export type MetaTextPayload = { messaging_product: "whatsapp"; to: string; type: "text"; text: { body: string }; biz_opaque_callback_data: string };
-export type MetaReplyButtonPayload = { messaging_product: "whatsapp"; to: string; type: "interactive";
-  biz_opaque_callback_data: string; interactive: { type: "button"; body: { text: string };
-    action: { buttons: { type: "reply"; reply: { id: string; title: string } }[] } } };
-export async function requestMetaTemplate(payload: ReturnType<typeof templatePayload> | MetaTextPayload | MetaReplyButtonPayload): Promise<SendResult> {
+export async function requestMetaTemplate(payload: ReturnType<typeof templatePayload> | MetaTextPayload): Promise<SendResult> {
   const kapso = usesKapso();
   const access = kapso ? process.env.KAPSO_API_KEY : process.env.META_WHATSAPP_ACCESS_TOKEN;
   const phoneId = whatsappPhoneId();
