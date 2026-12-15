@@ -20,7 +20,6 @@ const env = {
   WHATSAPP_BUSINESS_NUMBER: "201000000000",
   WHATSAPP_CONFIRMATION_TEMPLATE: "booking_confirmation",
   WHATSAPP_ALMOST_READY_TEMPLATE: "almost_ready",
-  WHATSAPP_REVIEW_TEMPLATE: "review_request",
   WHATSAPP_CALLBACK_BASE_URL: "https://bistro.test",
   QSTASH_CURRENT_SIGNING_KEY: "synthetic-current-signing-key",
   QSTASH_NEXT_SIGNING_KEY: "synthetic-next-signing-key",
@@ -470,9 +469,9 @@ check(
   },
 );
 check(
-  "STOP suppresses queued notifications and resets feedback consent",
+  "STOP suppresses queued notifications",
   async () => {
-    const b = await booking({ whatsapp_feedback_consent: true });
+    const b = await booking();
     await webhook.processMetaWebhook(envelope(inbound(b)));
     await sql.begin((tx) =>
       service.scheduleAlmostReady(tx, b.id, new Date(Date.now() + 20 * 60000)),
@@ -482,10 +481,6 @@ check(
     );
     assert.equal((await jobs())[0].status, "skipped");
     assert.equal((await service.subscriptionState(b.token)).subscribed, false);
-    assert.equal(
-      (await service.subscriptionState(b.token)).feedbackConsent,
-      false,
-    );
     await service.dispatchOutbox();
     assert.equal(networkCalls, 0);
   },
@@ -532,71 +527,6 @@ check(
     assert.equal((await jobs())[0].status, "pending");
     await sql.begin((tx) => service.scheduleAlmostReady(tx, b.id, null));
     assert.equal((await jobs())[0].status, "skipped");
-  },
-);
-check(
-  "review scheduled at seated_at + 60 minutes only for subscriber with feedback consent",
-  async () => {
-    const b = await booking({ whatsapp_feedback_consent: true });
-    const seated = new Date(Date.now() - 120000);
-    await sql.begin((tx) => service.scheduleReview(tx, b.id, seated));
-    assert.equal((await jobs()).length, 0);
-    await webhook.processMetaWebhook(envelope(inbound(b)));
-    await sql.begin((tx) => service.scheduleReview(tx, b.id, seated));
-    const [job] = await jobs("review");
-    assert.equal(new Date(job.due_at).getTime(), seated.getTime() + 3600000);
-    await database.query(
-      "UPDATE guests SET status='seated',seated_at=NOW()-INTERVAL '61 minutes'",
-    );
-    await database.query(
-      "UPDATE whatsapp_notifications SET due_at=NOW()-INTERVAL '1 second'",
-    );
-    await service.dispatchOutbox();
-    assert.equal((await jobs("review"))[0].status, "simulated");
-    await service.dispatchOutbox();
-    assert.equal(
-      (await database.query("SELECT l.* FROM whatsapp_delivery_logs l JOIN whatsapp_notifications n ON n.id=l.notification_id WHERE n.kind='review'")).rows
-        .length,
-      1,
-    );
-  },
-);
-check(
-  "review never queues for subscriber without feedback permission",
-  async () => {
-    const b = await booking();
-    await webhook.processMetaWebhook(envelope(inbound(b)));
-    await sql.begin((tx) => service.scheduleReview(tx, b.id, new Date()));
-    assert.equal((await jobs("review")).length, 0);
-  },
-);
-check(
-  "seating transaction stamps seated_at and schedules review without table release changing it",
-  async () => {
-    const b = await booking({ whatsapp_feedback_consent: true });
-    await webhook.processMetaWebhook(envelope(inbound(b)));
-    await database.query(
-      "INSERT INTO restaurant_tables(name,seats,area) VALUES ('T1',4,'indoor')",
-    );
-    const seating = load("src/lib/seating-postgres.ts");
-    await seating.assignTablePostgres(b.id, 1);
-    const [guest] = (await database.query("SELECT seated_at FROM guests")).rows;
-    const [review] = await jobs("review");
-    assert.equal(
-      new Date(review.due_at).getTime(),
-      new Date(guest.seated_at).getTime() + 3600000,
-    );
-    await database.exec(
-      fs.readFileSync("migrations/20261010_table_ready_requests.sql", "utf8"),
-    );
-    await seating.releaseTablePostgres(1);
-    assert.equal(
-      String(
-        (await database.query("SELECT seated_at FROM guests")).rows[0]
-          .seated_at,
-      ),
-      String(guest.seated_at),
-    );
   },
 );
 check("delivery-time consent/status change blocks pending sends", async () => {
@@ -786,31 +716,6 @@ check('scheduler rejection is recorded safely without claiming a Meta send or lo
   assert.equal(networkCalls,1);
 });
 check(
-  "feedback preference route does not subscribe and rejects malformed token",
-  async () => {
-    const b = await booking();
-    const route = load("src/app/api/whatsapp/subscription/route.ts");
-    const request = (data) =>
-      new Request("https://bistro.test/api/whatsapp/subscription", {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      });
-    assert.equal(
-      (await route.PATCH(request({ token: "bad", feedbackConsent: true })))
-        .status,
-      400,
-    );
-    assert.equal(
-      (await route.PATCH(request({ token: b.token, feedbackConsent: true })))
-        .status,
-      200,
-    );
-    const state = await service.subscriptionState(b.token);
-    assert.equal(state.subscribed, false);
-    assert.equal(state.feedbackConsent, true);
-  },
-);
-check(
   "live adapter mock emits exactly one template across duplicate callbacks",
   async () => {
     await booking({ whatsapp_confirmation_consent: true });
@@ -908,46 +813,6 @@ check("new ETA delays existing callback without sending early", async () => {
   assert.equal(networkCalls, 0);
 });
 check(
-  "revoked feedback suppresses due review and signed duplicate job route is idempotent",
-  async () => {
-    const b = await booking({ whatsapp_feedback_consent: true });
-    await webhook.processMetaWebhook(envelope(inbound(b)));
-    await sql`UPDATE guests SET status='seated',seated_at=${new Date(Date.now() - 61 * 60000)}`;
-    await sql.begin((tx) => service.scheduleReview(tx, b.id, new Date()));
-    await database.query(
-      "UPDATE whatsapp_notifications SET due_at=NOW()-INTERVAL '1 second'",
-    );
-    const [job] = await jobs();
-    await sql`UPDATE whatsapp_booking_consents SET feedback_consent=FALSE`;
-    const route = load("src/app/api/whatsapp/jobs/route.ts"),
-      jose = createRequire(dependency.resolve("@upstash/qstash"))("jose");
-    const raw = JSON.stringify({
-      notificationId: job.id,
-      revision: job.revision,
-    });
-    const signature = await new jose.SignJWT({
-      iss: "Upstash",
-      sub: "https://bistro.test/api/whatsapp/jobs",
-      body: createHash("sha256").update(raw).digest("base64url"),
-    })
-      .setProtectedHeader({ alg: "HS256" })
-      .setIssuedAt()
-      .setNotBefore("0s")
-      .setExpirationTime("2m")
-      .sign(new TextEncoder().encode(env.QSTASH_CURRENT_SIGNING_KEY));
-    const req = () =>
-      new Request("https://bistro.test/api/whatsapp/jobs", {
-        method: "POST",
-        body: raw,
-        headers: { "upstash-signature": signature },
-      });
-    assert.equal((await route.POST(req())).status, 200);
-    assert.equal((await jobs())[0].status, "skipped");
-    assert.equal((await route.POST(req())).status, 200);
-    assert.equal(networkCalls, 0);
-  },
-);
-check(
   "drain recovers exhausted unclaimed jobs but does not resend uncertain sends",
   async () => {
     await booking({ whatsapp_confirmation_consent: true });
@@ -965,40 +830,6 @@ check(
     await service.dispatchOutbox();
     assert.equal((await jobs())[0].status, "unknown");
     assert.equal(networkCalls, 0);
-  },
-);
-check(
-  "late subscription/feedback never creates a new review after the 60-minute window",
-  async () => {
-    const b = await booking({ whatsapp_feedback_consent: true });
-    await sql`UPDATE guests SET status='seated',seated_at=${new Date(Date.now() - 61 * 60000)}`;
-    await webhook.processMetaWebhook(envelope(inbound(b)));
-    assert.equal((await jobs()).length, 0);
-  },
-);
-check(
-  "Simple Mode seating retains WhatsApp timestamp and review scheduling",
-  async () => {
-    const b = await booking({ whatsapp_feedback_consent: true });
-    await webhook.processMetaWebhook(envelope(inbound(b)));
-    await database.exec(
-      "INSERT INTO staff_users(username,role,credential_hash) VALUES ('manager','manager','fixture') ON CONFLICT DO NOTHING;",
-    );
-    await database.exec(
-      fs.readFileSync("migrations/20261012_simple_inventory.sql", "utf8"),
-    );
-    await database.exec(
-      "UPDATE simple_table_capacity SET total_tables=2,max_party_size=6,occupied_tables=0; INSERT INTO seating_settings(key,value) VALUES ('table_view_mode','simple') ON CONFLICT(key) DO UPDATE SET value='simple';",
-    );
-    const simple = load("src/lib/simple-table-postgres.ts");
-    await simple.assignSimpleTable(b.id, "indoor", 1);
-    const [guest] = (await database.query("SELECT seated_at FROM guests")).rows;
-    const [review] = await jobs("review");
-    assert.ok(guest.seated_at);
-    assert.equal(
-      new Date(review.due_at).getTime(),
-      new Date(guest.seated_at).getTime() + 3600000,
-    );
   },
 );
 async function isolatedConsentCase(fn) {
@@ -1044,14 +875,14 @@ check('isolated Preview subscription still rejects unsigned, wrong-business, for
   assert.equal(afters.length,0);assert.equal(networkCalls,0);
 }));
 check('isolated Preview respects mixed-case STOP and UNSUBSCRIBE and invalidates pending notifications',async()=>isolatedConsentCase(async()=>{
-  const b=await booking({whatsapp_confirmation_consent:true,whatsapp_feedback_consent:true});
+  const b=await booking({whatsapp_confirmation_consent:true});
   for(const command of ['sToP','UnSuBsCrIbE']) {
     await sql`UPDATE whatsapp_contact_preferences SET opted_out_at=NULL WHERE phone=${b.phone}`;
     assert.equal((await signedPreviewMessage(inbound(b))).status,200);
     assert.equal((await service.subscriptionState(b.token)).subscribed,true);
     assert.equal((await signedPreviewMessage(inbound(b,randomUUID(),{text:{body:command}}))).status,200);
     assert.equal((await service.subscriptionState(b.token)).subscribed,false);
-    assert.equal((await service.subscriptionState(b.token)).feedbackConsent,false);
+    
     assert.equal((await jobs())[0].status,'skipped');
   }
   assert.equal(afters.length,0);assert.equal(networkCalls,0);
@@ -1070,19 +901,6 @@ test("STOP and UNSUBSCRIBE remain case-insensitive received-message opt-outs", a
     assert.equal((await service.subscriptionState(b.token)).subscribed,false);
   }
 });
-test("review preference is relevant before review dispatch or deadline",async()=>{
-  await reset(); const b=await booking({whatsapp_confirmation_consent:true,whatsapp_feedback_consent:true});
-  assert.equal((await service.subscriptionState(b.token)).feedbackEditable,true);
-  await webhook.processMetaWebhook(envelope(inbound(b)));
-  assert.equal((await service.subscriptionState(b.token)).feedbackEditable,true);
-  await sql`UPDATE whatsapp_booking_consents SET subscription_expires_at=NOW()-INTERVAL '1 hour' WHERE guest_id=${b.id}`;
-  assert.equal((await service.subscriptionState(b.token)).available,true);
-  await sql`UPDATE guests SET status='seated',seated_at=NOW()-INTERVAL '61 minutes' WHERE id=${b.id}`;
-  assert.equal((await service.subscriptionState(b.token)).feedbackEditable,false);
-  await sql`UPDATE guests SET seated_at=NOW() WHERE id=${b.id}`;
-  await sql`UPDATE whatsapp_notifications SET kind='review',status='sent' WHERE guest_id=${b.id}`;
-  assert.equal((await service.subscriptionState(b.token)).feedbackEditable,false);
-});
 
 test("friendly subscription verifies its sender and queues one acknowledgement without exposing the long token",async()=>{
   await reset(); const b=await booking();
@@ -1100,8 +918,8 @@ test("friendly subscription verifies its sender and queues one acknowledgement w
   await webhook.processMetaWebhook(envelope(message));
   let [job]=await jobs('confirmation');
   assert.equal(job.status,'pending');
-  const consent=(await sql`SELECT confirmation_consent,feedback_consent FROM whatsapp_booking_consents WHERE guest_id=${b.id}`)[0];
-  assert.equal(consent.confirmation_consent,true); assert.equal(consent.feedback_consent,true);
+  const consent=(await sql`SELECT confirmation_consent FROM whatsapp_booking_consents WHERE guest_id=${b.id}`)[0];
+  assert.equal(consent.confirmation_consent,true);
   await webhook.processMetaWebhook(envelope(message));
   await webhook.processMetaWebhook(envelope({...message,id:'friendly-subscription-again'}));
   assert.equal((await jobs('confirmation')).length,1);
@@ -1134,40 +952,7 @@ test("friendly codes are booking-bound, expire, throttle guesses and preserve ST
   assert.equal(networkCalls,0);
 });
 
-test("bundled review consent requires a received subscription command; legacy choices are preserved",async()=>{
-  await reset(); const b=await booking();
-  const before=await service.subscriptionState(b.token);
-  assert.equal(before.feedbackConsent,false);
-  assert.match(decodeURIComponent(before.url),/Code: [a-z]{4}-\d{4}$/);
-  await webhook.processMetaWebhook(envelope(inbound(b,'forged-bundled-review',{from:'201111111111',text:{body:`SUBSCRIBE ${b.id} ${b.code} REVIEWS`}})));
-  assert.equal((await service.subscriptionState(b.token)).feedbackConsent,false);
-  await webhook.processMetaWebhook(envelope(inbound(b,'bundled-review',{text:{body:`SUBSCRIBE ${b.id} ${b.code} REVIEWS`}})));
-  assert.equal((await service.subscriptionState(b.token)).feedbackConsent,true);
-  await sql`UPDATE guests SET status='seated',seated_at=NOW() WHERE id=${b.id}`;
-  await sql.begin(tx=>service.scheduleReview(tx,b.id,new Date()));
-  const [review]=await sql`SELECT due_at FROM whatsapp_notifications WHERE guest_id=${b.id} AND kind='review'`;
-  assert.ok(Math.abs(new Date(review.due_at).getTime()-Date.now()-3600000)<5000);
-  const legacy=await booking({},'01000000001');
-  await webhook.processMetaWebhook(envelope(inbound(legacy,'legacy-review-choice')));
-  assert.equal((await service.subscriptionState(legacy.token)).feedbackConsent,false);
-  assert.equal(networkCalls,0);
-});
 
-test("review placeholder button replies do not change consent, submit reviews or queue notifications",async()=>{
-  await reset(); const b=await booking();
-  await webhook.processMetaWebhook(envelope(inbound(b,'review-placeholder-subscribe')));
-  const beforeConsent=await sql`SELECT subscribed_at,unsubscribed_at,feedback_consent FROM whatsapp_booking_consents WHERE guest_id=${b.id}`;
-  const beforeJobs=await sql`SELECT id,kind,status,revision FROM whatsapp_notifications WHERE guest_id=${b.id} ORDER BY id`;
-  const reply=inbound(b,'review-placeholder-tap',{type:'interactive',interactive:{
-    type:'button_reply',button_reply:{id:'review_placeholder',title:'Leave a review'}
-  }});
-  await webhook.processMetaWebhook(envelope(reply));
-  await webhook.processMetaWebhook(envelope(reply));
-  assert.deepEqual(await sql`SELECT subscribed_at,unsubscribed_at,feedback_consent FROM whatsapp_booking_consents WHERE guest_id=${b.id}`,beforeConsent);
-  assert.deepEqual(await sql`SELECT id,kind,status,revision FROM whatsapp_notifications WHERE guest_id=${b.id} ORDER BY id`,beforeJobs);
-  assert.equal((await sql`SELECT action FROM whatsapp_inbound_events WHERE message_id='review-placeholder-tap'`)[0].action,'ignored');
-  assert.equal(networkCalls,0);
-});
 
 test("new ETA migration queues immutable time updates, reschedules alerts, deduplicates retries and cancels obsolete jobs",async()=>{
   await reset();
