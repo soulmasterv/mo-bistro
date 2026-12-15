@@ -24,7 +24,6 @@ type Guest = {
 type WhatsApp = {
   available: boolean;
   subscribed?: boolean;
-  feedback_consent?: boolean;
   confirmation_consent?: boolean;
   opted_out?: boolean;
 };
@@ -223,13 +222,6 @@ export default function GuestDetailSheet({
                 hour: "2-digit",
                 minute: "2-digit",
               })}
-            </p>
-          )}
-          {whatsapp?.available && (
-            <p>
-              Review permission:{" "}
-              {whatsapp.feedback_consent ? "Given" : "Not given"}. Automatic
-              updates require a guest subscription reply.
             </p>
           )}
           <p>
