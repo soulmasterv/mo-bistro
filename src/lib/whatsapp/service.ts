@@ -83,6 +83,10 @@ export async function scheduleSeated(tx: TransactionSql, guestId: number) {
 export async function dispatchOutbox() {
   if (!whatsappEnabled()) return;
   const sql = getPostgres();
+  // Retire queued review jobs immediately and invalidate any already-published callbacks.
+  await sql`UPDATE whatsapp_notifications SET status='skipped',revision=revision+1,
+    last_error='feature_retired',publish_lease_until=NULL,updated_at=NOW()
+    WHERE kind='review' AND status IN ('pending','scheduled')`;
   // A dead worker may have sent a message: fail closed, never send it again automatically.
   await sql`UPDATE whatsapp_notifications SET status='unknown',last_error='worker_interrupted',updated_at=NOW()
     WHERE status='sending' AND updated_at < NOW()-INTERVAL '2 minutes'`;
