@@ -2,7 +2,7 @@ import { WorkflowError } from "@/lib/workflow-error";
 import "server-only";
 import { getPostgres } from "@/lib/postgres-db";
 import { whatsappEnabled } from "@/lib/whatsapp/policy";
-import { scheduleReview, scheduleSeated } from "@/lib/whatsapp/service";
+import { scheduleSeated } from "@/lib/whatsapp/service";
 
 export async function getAssignableTablesPostgres(guestId: number) {
   const sql = getPostgres();
@@ -48,7 +48,6 @@ export async function assignTablePostgres(guestId: number, tableId: number, acto
       seated_at=COALESCE(seated_at,NOW()),updated_at=CURRENT_TIMESTAMP WHERE id=${guestId} RETURNING seated_at`;
     if (whatsappEnabled()) {
       await scheduleSeated(tx,guestId);
-      await scheduleReview(tx,guestId,new Date(seated.seated_at));
     }
     await tx`INSERT INTO seating_history(guest_id,table_id) VALUES (${guestId},${tableId})`;
     return { success: true, guest_id: guestId, table_id: tableId };
