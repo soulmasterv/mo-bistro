@@ -12,7 +12,7 @@ test('Detailed lifecycle: public join, call, seating, waiter readiness, approval
   await db.exec("INSERT INTO staff_users(id,username,role,credential_hash) VALUES(1,'manager','manager','fixture'),(2,'reception','reception','fixture'),(3,'waiter','waiter','fixture'); INSERT INTO restaurant_tables(id,name,seats,area) VALUES(1,'Indoor Four',4,'indoor'),(2,'Outdoor Two',2,'outdoor'),(3,'Outdoor Four',4,'outdoor'); INSERT INTO seating_settings(key,value) VALUES('table_view_mode','detailed'),('allow_area_override','false');");
   const h=harness();h.mocks['@/lib/postgres-db']={getPostgres:()=>adapter(db)};
   h.mocks['@/lib/whatsapp/policy']={whatsappEnabled:()=>false};
-  h.mocks['@/lib/whatsapp/service']={recordBookingConsent:async()=>{},scheduleReview:async()=>{},dispatchOutbox:async()=>{throw Error('No outbound worker allowed');}};
+  h.mocks['@/lib/whatsapp/service']={recordBookingConsent:async()=>{},dispatchOutbox:async()=>{throw Error('No outbound worker allowed');}};
   h.mocks['@/lib/qr-origin']={isAllowedQROrigin:()=>true};
   h.mocks['@/lib/advanced/flags']={advancedEnabled:()=>false};
   const join=h.route('join'),seat=h.route('seating'),track=h.route('track');
