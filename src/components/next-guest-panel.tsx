@@ -16,7 +16,7 @@ export default function NextGuestPanel({onRecommendations}:{onRecommendations?:(
    }catch{if(!current.signal.aborted){setItems([]);onRecommendations?.([]);setError("Next guest recommendations unavailable.");}}
   }
   const initial=setTimeout(()=>void refresh(),0);
-  const timer=setInterval(()=>{if(document.visibilityState==="visible")void refresh();},5000);
+  const timer=setInterval(()=>{if(document.visibilityState==="visible")void refresh();},10000);
   const changed=()=>void refresh();window.addEventListener("mo-bistro-tables-changed",changed);
   return()=>{controller?.abort();clearTimeout(initial);clearInterval(timer);window.removeEventListener("mo-bistro-tables-changed",changed);};
  },[onRecommendations]);
