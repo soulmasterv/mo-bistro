@@ -76,7 +76,7 @@ export default function TableAvailability() {
             err instanceof Error ? err.message : "Unable to refresh tables.",
           ),
         );
-    }, 5000);
+    }, 10000);
 
     const onTablesChanged = (event: Event) => {
       if ((event as CustomEvent).detail !== "table-availability") {
