@@ -800,7 +800,7 @@ check(
   },
 );
 check("new ETA delays existing callback without sending early", async () => {
-  const b = await booking({ whatsapp_feedback_consent: true });
+  const b = await booking();
   await webhook.processMetaWebhook(envelope(inbound(b)));
   const eta = new Date(Date.now() + 5 * 60000);
   await sql`UPDATE guests SET eta_at=${eta}`;
@@ -991,17 +991,16 @@ test("new ETA migration queues immutable time updates, reschedules alerts, dedup
   const optedOut=await booking({},'01000000002');
   await sql.begin(tx=>service.scheduleEtaUpdate(tx,optedOut.id,new Date(Date.now()+1800000),randomUUID()));
   assert.equal((await sql`SELECT id FROM whatsapp_notifications WHERE guest_id=${optedOut.id}`).length,0);
-  const legacyNotifications=await booking({whatsapp_confirmation_consent:true,whatsapp_feedback_consent:true},'01000000003');
+  const legacyNotifications=await booking({whatsapp_confirmation_consent:true},'01000000003');
   await sql`UPDATE whatsapp_booking_consents SET subscribed_at=NOW() WHERE guest_id=${legacyNotifications.id}`;
   await sql`UPDATE guests SET status='seated',seated_at=NOW() WHERE id=${legacyNotifications.id}`;
-  await sql.begin(tx=>service.scheduleReview(tx,legacyNotifications.id,new Date()));
-  assert.deepEqual((await sql`SELECT kind FROM whatsapp_notifications WHERE guest_id=${legacyNotifications.id} ORDER BY kind`).map(j=>j.kind),['confirmation','review']);
+  assert.deepEqual((await sql`SELECT kind FROM whatsapp_notifications WHERE guest_id=${legacyNotifications.id} ORDER BY kind`).map(j=>j.kind),['confirmation']);
   await sql`DELETE FROM guests WHERE id=${b.id}`;
   assert.equal((await sql`SELECT request_id FROM guest_eta_changes WHERE guest_id=${b.id}`).length,0);
   assert.equal(networkCalls,0);
 });
 
-test('seating queues one immediate courtesy independently of review consent and scheduler availability',async()=>{
+test('seating queues one immediate courtesy independently of scheduler availability',async()=>{
  await reset();
  await database.exec(fs.readFileSync('migrations/20261119_whatsapp_seated.sql','utf8'));
  const savedEnv={...env};
