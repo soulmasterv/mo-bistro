@@ -177,7 +177,6 @@ export default function JoinPage() {
           special_requests: specialRequests.trim(),
           qr_code: qrCode,
           whatsapp_confirmation_consent: false,
-          whatsapp_feedback_consent: false,
         }),
       });
 
