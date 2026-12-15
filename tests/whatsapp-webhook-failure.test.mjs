@@ -14,7 +14,7 @@ function setup(failingRelation, overrides={}) {
  const handler=load("src/app/api/whatsapp/webhook/route.ts",{
   "@/lib/postgres-db":{getPostgres:()=>sql},
   "@/lib/whatsapp/transport":{requestMetaTemplate:()=>{providers++;throw Error("Provider forbidden");}},
-  "@/lib/whatsapp/service":{dispatchOutbox:()=>{dispatches++;},scheduleAlmostReady:()=>{},scheduleReview:()=>{}},
+  "@/lib/whatsapp/service":{dispatchOutbox:()=>{dispatches++;},scheduleAlmostReady:()=>{}},
   "next/server":{after:()=>{throw Error("Queue dispatch forbidden");}}
  },{process:{env:{...env,...overrides}},console:{error:(...args)=>logs.push(args)}});
  return {handler,queries,logs,providers:()=>providers,dispatches:()=>dispatches};
