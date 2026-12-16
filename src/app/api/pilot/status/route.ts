@@ -36,7 +36,7 @@ export async function GET(request: Request) {
             {
               ...serializePilotGuest(party),
               whatsapp_url: party.whatsapp_consent
-                ? readyAlertLink(party.id)
+                ? (typeof party.id === "number" ? readyAlertLink(party.id) : null)
                 : null,
             },
             { headers: privateHeaders },
