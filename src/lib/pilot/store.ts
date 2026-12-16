@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getPostgres } from "@/lib/postgres-db";
 import { queuePilotBookingMessage } from "@/lib/pilot/booking-messages";
-import { serializePilotGuest } from "@/lib/guest-contract";
+import { toCanonicalGuest } from "@/lib/guest-contract";
 
 export const PartyInput = z
   .object({
@@ -217,7 +217,7 @@ export async function listQueue() {
  LEFT JOIN public.whatsapp_contact_preferences pref ON pref.phone='2'||p.phone
  LEFT JOIN LATERAL (SELECT status,last_error FROM public.pilot_ready_messages WHERE party_id=p.id ORDER BY created_at DESC,id DESC LIMIT 1) m ON TRUE
  WHERE p.status IN ('waiting','called') ORDER BY p.joined_at,p.id`;
-  return rows.map((row) => serializePilotGuest(row));
+  return rows.map((row) => toCanonicalGuest("pilot", row));
 }
 export async function partyStatus(token: string) {
   await finalizePendingExits();
@@ -228,7 +228,7 @@ export async function partyStatus(token: string) {
  CASE WHEN p.status='waiting' THEN (SELECT count(*)::integer FROM public.guests ahead
  WHERE ahead.status='waiting' AND (ahead.joined_at,ahead.id)<=(p.joined_at,p.id)) ELSE NULL END AS position
  FROM public.guests p WHERE p.tracking_hash=${tokenHash(token)}`;
-  return party ? serializePilotGuest(party) : null;
+  return party ? toCanonicalGuest("pilot", party) : null;
 }
 export async function leaveWaitlist(token: string) {
   const rows =
