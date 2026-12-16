@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getPostgres } from "@/lib/postgres-db";
 import { queuePilotBookingMessage } from "@/lib/pilot/booking-messages";
-import { toCanonicalGuest } from "@/lib/guest-contract";
+import { toCanonicalGuest, toEditionGuest } from "@/lib/guest-contract";
 
 export const PartyInput = z
   .object({
@@ -35,11 +35,23 @@ export async function createParty(
   source: "qr" | "walk_in",
 ) {
   await finalizePendingExits();
+  // Parse at the store boundary so Zod defaults (notably special_requests)
+  // are applied even when a caller passes an unparsed object.
+  const parsed = PartyInput.parse(input);
   const token = randomBytes(32).toString("hex");
+  const guest = toEditionGuest("pilot", {
+    name: parsed.name,
+    phone: parsed.phone,
+    party_size: parsed.party_size,
+    seating_preference: parsed.preference,
+    special_requests: parsed.special_requests,
+    source,
+    tracking_token_hash: tokenHash(token),
+  });
   const [party] =
     await getPostgres()`INSERT INTO public.guests(name,phone,party_size,preference,special_requests,source,tracking_hash,whatsapp_consent_at)
- VALUES(${input.name},${input.phone},${input.party_size},${input.preference},${input.special_requests},${source},${tokenHash(token)},
- CASE WHEN ${source === "qr" && input.whatsapp_consent} THEN clock_timestamp() ELSE NULL END)
+ VALUES(${guest.name},${guest.phone},${guest.party_size},${guest.preference},${guest.special_requests},${guest.source},${guest.tracking_hash},
+ CASE WHEN ${source === "qr" && parsed.whatsapp_consent} THEN clock_timestamp() ELSE NULL END)
  ON CONFLICT(phone) WHERE status IN ('waiting','called') DO NOTHING RETURNING id`;
   return party ? { id: party.id, token } : null;
 }
