@@ -110,3 +110,15 @@ export function pickCanonicalGuestFields(guest: GuestRow): Partial<CanonicalGues
   }
   return result as Partial<CanonicalGuest>;
 }
+
+/**
+ * Serialize a canonical Pilot guest back to the established Pilot API shape.
+ * This is the compatibility boundary: internal consumers can use canonical
+ * names while existing reception clients continue receiving preference,
+ * tracking_hash, and joined_at where those fields are part of the payload.
+ */
+export function serializePilotGuest<T extends GuestRow>(guest: T): GuestRow {
+  const canonical = toCanonicalGuest("pilot", guest);
+  const physical = toEditionGuest("pilot", canonical);
+  return physical;
+}
