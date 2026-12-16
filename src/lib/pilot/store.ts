@@ -228,7 +228,7 @@ export async function partyStatus(token: string) {
  CASE WHEN p.status='waiting' THEN (SELECT count(*)::integer FROM public.guests ahead
  WHERE ahead.status='waiting' AND (ahead.joined_at,ahead.id)<=(p.joined_at,p.id)) ELSE NULL END AS position
  FROM public.guests p WHERE p.tracking_hash=${tokenHash(token)}`;
-  return party ?? null;
+  return party ? serializePilotGuest(party) : null;
 }
 export async function leaveWaitlist(token: string) {
   const rows =
