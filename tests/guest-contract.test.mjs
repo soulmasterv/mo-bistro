@@ -37,7 +37,7 @@ test("normalizes Advanced physical names without changing extension fields", () 
   assert.equal(result.table_id, 3);
 });
 
-test("maps canonical guest fields to Pilot physical column names", () => {
+test("maps canonical guest fields to canonical Pilot database column names", () => {
   const result = toEditionGuest("pilot", {
     name: "Guest",
     seating_preference: "indoor",
@@ -45,12 +45,12 @@ test("maps canonical guest fields to Pilot physical column names", () => {
     created_at: "2026-12-16T10:00:00.000Z",
     demo_batch_id: "batch-id",
   });
-  assert.equal(result.preference, "indoor");
-  assert.equal(result.tracking_hash, "c".repeat(64));
-  assert.equal(result.joined_at, "2026-12-16T10:00:00.000Z");
-  assert.equal("seating_preference" in result, false);
-  assert.equal("tracking_token_hash" in result, false);
-  assert.equal("created_at" in result, false);
+  assert.equal(result.seating_preference, "indoor");
+  assert.equal(result.tracking_token_hash, "c".repeat(64));
+  assert.equal(result.created_at, "2026-12-16T10:00:00.000Z");
+  assert.equal("preference" in result, false);
+  assert.equal("tracking_hash" in result, false);
+  assert.equal("joined_at" in result, false);
   assert.equal(result.demo_batch_id, "batch-id");
 });
 
