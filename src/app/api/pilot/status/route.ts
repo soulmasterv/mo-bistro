@@ -1,4 +1,5 @@
 import { checkRateLimit } from "@/lib/api-rate-limit";
+import { serializePilotGuest } from "@/lib/guest-contract";
 import {
   validToken,
   partyStatus,
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
       return party
         ? Response.json(
             {
-              ...party,
+              ...serializePilotGuest(party),
               whatsapp_url: party.whatsapp_consent
                 ? readyAlertLink(party.id)
                 : null,
