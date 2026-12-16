@@ -82,3 +82,26 @@ test("extracts only common fields after normalization", () => {
     created_at: "2026-12-16T10:00:00.000Z",
   });
 });
+
+test("Pilot API serializer preserves established physical response names and extensions", async () => {
+  const { serializePilotGuest } = await import("../src/lib/guest-contract.ts");
+  const response = serializePilotGuest({
+    id: 11,
+    name: "Guest",
+    preference: "outdoor",
+    tracking_hash: "e".repeat(64),
+    joined_at: "2026-12-16T12:00:00.000Z",
+    pending_exit_kind: null,
+    whatsapp_consent: true,
+    message_status: "pending",
+  });
+  assert.equal(response.preference, "outdoor");
+  assert.equal(response.tracking_hash, "e".repeat(64));
+  assert.equal(response.joined_at, "2026-12-16T12:00:00.000Z");
+  assert.equal("seating_preference" in response, false);
+  assert.equal("tracking_token_hash" in response, false);
+  assert.equal("created_at" in response, false);
+  assert.equal(response.pending_exit_kind, null);
+  assert.equal(response.whatsapp_consent, true);
+  assert.equal(response.message_status, "pending");
+});
