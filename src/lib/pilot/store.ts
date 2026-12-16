@@ -30,12 +30,11 @@ export function tokenHash(token: string) {
 export const validToken = (token: unknown): token is string =>
   typeof token === "string" && /^[a-f0-9]{64}$/.test(token);
 
-// Keep tracking-token lookups behind the edition adapter so callers use the
-// canonical field while Pilot SQL continues targeting its existing column.
+// Keep tracking-token lookups behind the shared canonical guest contract.
 function pilotTrackingLookup(token: string) {
   return toEditionGuest("pilot", {
     tracking_token_hash: tokenHash(token),
-  }) as { tracking_hash: string };
+  }) as { tracking_token_hash: string };
 }
 
 export async function createParty(
@@ -59,14 +58,14 @@ export async function createParty(
     name: string;
     phone: string;
     party_size: number;
-    preference: "indoor" | "outdoor";
+    seating_preference: "indoor" | "outdoor";
     special_requests: string;
     source: "qr" | "walk_in";
-    tracking_hash: string;
+    tracking_token_hash: string;
   };
   const [party] =
-    await getPostgres()`INSERT INTO public.guests(name,phone,party_size,preference,special_requests,source,tracking_hash,whatsapp_consent_at)
- VALUES(${guest.name},${guest.phone},${guest.party_size},${guest.preference},${guest.special_requests},${guest.source},${guest.tracking_hash},
+    await getPostgres()`INSERT INTO public.guests(name,phone,party_size,seating_preference,special_requests,source,tracking_token_hash,whatsapp_consent_at)
+ VALUES(${guest.name},${guest.phone},${guest.party_size},${guest.seating_preference},${guest.special_requests},${guest.source},${guest.tracking_token_hash},
  CASE WHEN ${source === "qr" && parsed.whatsapp_consent} THEN clock_timestamp() ELSE NULL END)
  ON CONFLICT(phone) WHERE status IN ('waiting','called') DO NOTHING RETURNING id`;
   return party ? { id: party.id, token } : null;
@@ -235,7 +234,7 @@ export async function observeOptInReplies() {
 export async function listQueue() {
   await finalizePendingExits();
   await observeOptInReplies();
-  const rows = await getPostgres()`SELECT clock_timestamp() AS server_now,p.id,p.name,p.phone,p.party_size,p.preference,p.source,p.status,p.joined_at,
+  const rows = await getPostgres()`SELECT clock_timestamp() AS server_now,p.id,p.name,p.phone,p.party_size,p.seating_preference,p.source,p.status,p.created_at,
  p.called_at,p.special_requests,p.whatsapp_consent_at IS NOT NULL AS whatsapp_consent,p.pending_exit_kind,p.pending_exit_at,p.pending_exit_token,
  p.phone_call_taps,p.informed_via,p.whatsapp_inbound_after_opt_in_at,m.status AS message_status,m.last_error AS message_error,
  CASE WHEN p.whatsapp_consent_at IS NULL OR (NOT ${usesKapso()} AND pref.opted_out_at >= p.whatsapp_consent_at) THEN 'not_subscribed'
@@ -244,18 +243,18 @@ export async function listQueue() {
  FROM public.guests p
  LEFT JOIN public.whatsapp_contact_preferences pref ON pref.phone='2'||p.phone
  LEFT JOIN LATERAL (SELECT status,last_error FROM public.pilot_ready_messages WHERE party_id=p.id ORDER BY created_at DESC,id DESC LIMIT 1) m ON TRUE
- WHERE p.status IN ('waiting','called') ORDER BY p.joined_at,p.id`;
+ WHERE p.status IN ('waiting','called') ORDER BY p.created_at,p.id`;
   return rows.map((row) => toCanonicalGuest("pilot", row));
 }
 export async function partyStatus(token: string) {
   await finalizePendingExits();
   await observeOptInReplies();
   const [party] =
-    await getPostgres()`SELECT p.id,p.name,p.party_size,p.preference,p.status,p.whatsapp_consent_at IS NOT NULL AS whatsapp_consent,
+    await getPostgres()`SELECT p.id,p.name,p.party_size,p.seating_preference,p.status,p.whatsapp_consent_at IS NOT NULL AS whatsapp_consent,
  p.whatsapp_inbound_after_opt_in_at IS NOT NULL AS whatsapp_reply_observed,
  CASE WHEN p.status='waiting' THEN (SELECT count(*)::integer FROM public.guests ahead
- WHERE ahead.status='waiting' AND (ahead.joined_at,ahead.id)<=(p.joined_at,p.id)) ELSE NULL END AS position
- FROM public.guests p WHERE p.tracking_hash=${tokenHash(token)}`;
+ WHERE ahead.status='waiting' AND (ahead.created_at,ahead.id)<=(p.created_at,p.id)) ELSE NULL END AS position
+ FROM public.guests p WHERE p.tracking_token_hash=${tokenHash(token)}`;
   return party ? toCanonicalGuest("pilot", party) : null;
 }
 export async function leaveWaitlist(token: string) {
@@ -263,7 +262,7 @@ export async function leaveWaitlist(token: string) {
   const rows =
     await getPostgres()`UPDATE public.guests SET status='left',left_at=clock_timestamp(),
   exit_state=status,exit_reason='guest_cancelled',pending_exit_kind=NULL,pending_exit_at=NULL,pending_exit_token=NULL
-  WHERE tracking_hash=${lookup.tracking_hash} AND status IN ('waiting','called') RETURNING id`;
+  WHERE tracking_token_hash=${lookup.tracking_token_hash} AND status IN ('waiting','called') RETURNING id`;
   return rows.length > 0;
 }
 export async function enableReadyAlert(token: string) {
@@ -285,12 +284,12 @@ export function readyAlertLink(id: number) {
 export async function exportRows() {
   await finalizePendingExits();
   await observeOptInReplies();
-  const rows = await getPostgres()`SELECT p.id,p.joined_at,p.called_at,p.seated_at,p.left_at,p.party_size,p.preference,p.source,p.status,p.exit_reason,p.exit_state,
+  const rows = await getPostgres()`SELECT p.id,p.created_at AS joined_at,p.called_at,p.seated_at,p.left_at,p.party_size,p.seating_preference AS preference,p.source,p.status,p.exit_reason,p.exit_state,
  p.whatsapp_consent_at,p.whatsapp_inbound_after_opt_in_at,p.phone_call_taps,p.last_phone_call_at,p.informed_via,
  (SELECT count(*)::integer FROM public.pilot_ready_messages m WHERE m.party_id=p.id) AS notification_attempts,
  (SELECT string_agg(m.status, ' | ' ORDER BY m.created_at,m.id) FROM public.pilot_ready_messages m WHERE m.party_id=p.id) AS notification_outcomes,
  (SELECT json_agg(json_build_object('requested_at',m.created_at,'updated_at',m.updated_at,'outcome',m.status,'error',m.last_error,'send_attempts',m.attempts) ORDER BY m.created_at,m.id)::text FROM public.pilot_ready_messages m WHERE m.party_id=p.id) AS notification_history
- FROM public.guests p WHERE p.exit_reason IS DISTINCT FROM 'duplicate_test' ORDER BY p.joined_at,p.id LIMIT 50001`;
+ FROM public.guests p WHERE p.exit_reason IS DISTINCT FROM 'duplicate_test' ORDER BY p.created_at,p.id LIMIT 50001`;
   // Normalize rows for internal consumers, then retain the established Pilot
   // export shape (including CSV column names) at this boundary.
   return rows.map((row) =>
