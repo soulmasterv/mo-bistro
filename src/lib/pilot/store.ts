@@ -47,7 +47,15 @@ export async function createParty(
     special_requests: parsed.special_requests,
     source,
     tracking_token_hash: tokenHash(token),
-  });
+  }) as {
+    name: string;
+    phone: string;
+    party_size: number;
+    preference: "indoor" | "outdoor";
+    special_requests: string;
+    source: "qr" | "walk_in";
+    tracking_hash: string;
+  };
   const [party] =
     await getPostgres()`INSERT INTO public.guests(name,phone,party_size,preference,special_requests,source,tracking_hash,whatsapp_consent_at)
  VALUES(${guest.name},${guest.phone},${guest.party_size},${guest.preference},${guest.special_requests},${guest.source},${guest.tracking_hash},
