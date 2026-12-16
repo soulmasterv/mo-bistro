@@ -94,6 +94,8 @@ test("Pilot API serializer preserves established physical response names and ext
     pending_exit_kind: null,
     whatsapp_consent: true,
     message_status: "pending",
+    position: 3,
+    whatsapp_reply_observed: false,
   });
   assert.equal(response.preference, "outdoor");
   assert.equal(response.tracking_hash, "e".repeat(64));
@@ -104,4 +106,6 @@ test("Pilot API serializer preserves established physical response names and ext
   assert.equal(response.pending_exit_kind, null);
   assert.equal(response.whatsapp_consent, true);
   assert.equal(response.message_status, "pending");
+  assert.equal(response.position, 3);
+  assert.equal(response.whatsapp_reply_observed, false);
 });
