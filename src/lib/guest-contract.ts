@@ -37,9 +37,9 @@ const EDITION_COLUMNS = {
     created_at: "created_at",
   },
   pilot: {
-    seating_preference: "preference",
-    tracking_token_hash: "tracking_hash",
-    created_at: "joined_at",
+    seating_preference: "seating_preference",
+    tracking_token_hash: "tracking_token_hash",
+    created_at: "created_at",
   },
 } as const;
 
@@ -119,6 +119,18 @@ export function pickCanonicalGuestFields(guest: GuestRow): Partial<CanonicalGues
  */
 export function serializePilotGuest<T extends GuestRow>(guest: T): GuestRow {
   const canonical = toCanonicalGuest("pilot", guest);
-  const physical = toEditionGuest("pilot", canonical);
-  return physical;
+  const api: GuestRow = { ...canonical };
+  if (Object.prototype.hasOwnProperty.call(canonical, "seating_preference")) {
+    api.preference = canonical.seating_preference;
+    delete api.seating_preference;
+  }
+  if (Object.prototype.hasOwnProperty.call(canonical, "tracking_token_hash")) {
+    api.tracking_hash = canonical.tracking_token_hash;
+    delete api.tracking_token_hash;
+  }
+  if (Object.prototype.hasOwnProperty.call(canonical, "created_at")) {
+    api.joined_at = canonical.created_at;
+    delete api.created_at;
+  }
+  return api;
 }
