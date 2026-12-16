@@ -30,6 +30,14 @@ export function tokenHash(token: string) {
 export const validToken = (token: unknown): token is string =>
   typeof token === "string" && /^[a-f0-9]{64}$/.test(token);
 
+// Keep tracking-token lookups behind the edition adapter so callers use the
+// canonical field while Pilot SQL continues targeting its existing column.
+function pilotTrackingLookup(token: string) {
+  return toEditionGuest("pilot", {
+    tracking_token_hash: tokenHash(token),
+  }) as { tracking_hash: string };
+}
+
 export async function createParty(
   input: z.infer<typeof PartyInput>,
   source: "qr" | "walk_in",
@@ -251,16 +259,18 @@ export async function partyStatus(token: string) {
   return party ? toCanonicalGuest("pilot", party) : null;
 }
 export async function leaveWaitlist(token: string) {
+  const lookup = pilotTrackingLookup(token);
   const rows =
     await getPostgres()`UPDATE public.guests SET status='left',left_at=clock_timestamp(),
   exit_state=status,exit_reason='guest_cancelled',pending_exit_kind=NULL,pending_exit_at=NULL,pending_exit_token=NULL
-  WHERE tracking_hash=${tokenHash(token)} AND status IN ('waiting','called') RETURNING id`;
+  WHERE tracking_hash=${lookup.tracking_hash} AND status IN ('waiting','called') RETURNING id`;
   return rows.length > 0;
 }
 export async function enableReadyAlert(token: string) {
+  const lookup = pilotTrackingLookup(token);
   const rows =
     await getPostgres()`UPDATE public.guests SET whatsapp_consent_at=COALESCE(whatsapp_consent_at,clock_timestamp())
- WHERE tracking_hash=${tokenHash(token)} AND status='waiting' RETURNING id`;
+ WHERE tracking_hash=${lookup.tracking_hash} AND status='waiting' RETURNING id`;
   return rows[0]?.id as number | undefined;
 }
 export function readyAlertLink(id: number) {
@@ -275,12 +285,17 @@ export function readyAlertLink(id: number) {
 export async function exportRows() {
   await finalizePendingExits();
   await observeOptInReplies();
-  return getPostgres()`SELECT p.id,p.joined_at,p.called_at,p.seated_at,p.left_at,p.party_size,p.preference,p.source,p.status,p.exit_reason,p.exit_state,
+  const rows = await getPostgres()`SELECT p.id,p.joined_at,p.called_at,p.seated_at,p.left_at,p.party_size,p.preference,p.source,p.status,p.exit_reason,p.exit_state,
  p.whatsapp_consent_at,p.whatsapp_inbound_after_opt_in_at,p.phone_call_taps,p.last_phone_call_at,p.informed_via,
  (SELECT count(*)::integer FROM public.pilot_ready_messages m WHERE m.party_id=p.id) AS notification_attempts,
  (SELECT string_agg(m.status, ' | ' ORDER BY m.created_at,m.id) FROM public.pilot_ready_messages m WHERE m.party_id=p.id) AS notification_outcomes,
  (SELECT json_agg(json_build_object('requested_at',m.created_at,'updated_at',m.updated_at,'outcome',m.status,'error',m.last_error,'send_attempts',m.attempts) ORDER BY m.created_at,m.id)::text FROM public.pilot_ready_messages m WHERE m.party_id=p.id) AS notification_history
  FROM public.guests p WHERE p.exit_reason IS DISTINCT FROM 'duplicate_test' ORDER BY p.joined_at,p.id LIMIT 50001`;
+  // Normalize rows for internal consumers, then retain the established Pilot
+  // export shape (including CSV column names) at this boundary.
+  return rows.map((row) =>
+    toEditionGuest("pilot", toCanonicalGuest("pilot", row)),
+  );
 }
 export function csv(rows: Record<string, unknown>[]) {
   const columns = [
