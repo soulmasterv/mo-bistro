@@ -183,6 +183,28 @@ test('Pilot records lifecycle, arrival position, source, private status and anon
  const statusResponse=await h.route('pilot/status').GET(new Request('https://bistro.test/api/pilot/status?token='+first.token));
  assert.equal(statusResponse.status,200);assert.equal(statusResponse.headers.get('cache-control'),'no-store');assert.doesNotMatch(await statusResponse.text(),/0100000000|tracking_hash/);
  }finally{await db.close();}});
+test('Pilot queue and public status preserve legacy guest field names after canonical reads',async()=>{
+ const {db,h,store}=await setup();try{
+  const party=await store.createParty(input,'qr');
+  const queue=await h.route('pilot/queue').GET();
+  assert.equal(queue.status,200);
+  const queued=await queue.json();
+  assert.equal(queued.length,1);
+  assert.equal(queued[0].preference,'indoor');
+  assert.ok(queued[0].joined_at);
+  assert.equal('seating_preference' in queued[0],false);
+  assert.equal('created_at' in queued[0],false);
+  const status=await h.route('pilot/status').GET(
+   new Request('https://bistro.test/api/pilot/status?token='+party.token),
+  );
+  assert.equal(status.status,200);
+  const payload=await status.json();
+  assert.equal(payload.preference,'indoor');
+  assert.ok(payload.joined_at);
+  assert.equal('seating_preference' in payload,false);
+  assert.equal('created_at' in payload,false);
+ }finally{await db.close();}
+});
 test('Pilot rejects invalid/public staff actions, cross-origin joins and other staff accounts',async()=>{const {db,h}=await setup();try{
  for(const data of [{...input,party_size:0},{...input,phone:'bad'},{...input,preference:'any'},{...input,name:'x'},{...input,role:'manager'}])assert.equal((await h.route('pilot/join').POST(request('POST',data))).status,400);
  assert.equal((await h.route('pilot/join').POST(request('POST',input,{origin:'https://evil.test'}))).status,403);
