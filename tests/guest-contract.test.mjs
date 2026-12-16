@@ -88,9 +88,9 @@ test("Pilot API serializer preserves established physical response names and ext
   const response = serializePilotGuest({
     id: 11,
     name: "Guest",
-    preference: "outdoor",
-    tracking_hash: "e".repeat(64),
-    joined_at: "2026-12-16T12:00:00.000Z",
+    seating_preference: "outdoor",
+    tracking_token_hash: "e".repeat(64),
+    created_at: "2026-12-16T12:00:00.000Z",
     pending_exit_kind: null,
     whatsapp_consent: true,
     message_status: "pending",
