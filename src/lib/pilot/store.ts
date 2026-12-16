@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getPostgres } from "@/lib/postgres-db";
 import { queuePilotBookingMessage } from "@/lib/pilot/booking-messages";
-import { toCanonicalGuest, toEditionGuest } from "@/lib/guest-contract";
+import { serializePilotGuest, toCanonicalGuest, toEditionGuest } from "@/lib/guest-contract";
 
 export const PartyInput = z
   .object({
@@ -269,7 +269,7 @@ export async function enableReadyAlert(token: string) {
   const lookup = pilotTrackingLookup(token);
   const rows =
     await getPostgres()`UPDATE public.guests SET whatsapp_consent_at=COALESCE(whatsapp_consent_at,clock_timestamp())
- WHERE tracking_hash=${lookup.tracking_hash} AND status='waiting' RETURNING id`;
+ WHERE tracking_token_hash=${lookup.tracking_token_hash} AND status='waiting' RETURNING id`;
   return rows[0]?.id as number | undefined;
 }
 export function readyAlertLink(id: number) {
@@ -293,7 +293,7 @@ export async function exportRows() {
   // Normalize rows for internal consumers, then retain the established Pilot
   // export shape (including CSV column names) at this boundary.
   return rows.map((row) =>
-    toEditionGuest("pilot", toCanonicalGuest("pilot", row)),
+    serializePilotGuest(toCanonicalGuest("pilot", row)),
   );
 }
 export function csv(rows: Record<string, unknown>[]) {
