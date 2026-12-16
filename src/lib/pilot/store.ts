@@ -250,7 +250,7 @@ export async function partyStatus(token: string) {
   await finalizePendingExits();
   await observeOptInReplies();
   const [party] =
-    await getPostgres()`SELECT p.id,p.name,p.party_size,p.seating_preference,p.status,p.whatsapp_consent_at IS NOT NULL AS whatsapp_consent,
+    await getPostgres()`SELECT p.id,p.name,p.party_size,p.seating_preference,p.created_at,p.status,p.whatsapp_consent_at IS NOT NULL AS whatsapp_consent,
  p.whatsapp_inbound_after_opt_in_at IS NOT NULL AS whatsapp_reply_observed,
  CASE WHEN p.status='waiting' THEN (SELECT count(*)::integer FROM public.guests ahead
  WHERE ahead.status='waiting' AND (ahead.created_at,ahead.id)<=(p.created_at,p.id)) ELSE NULL END AS position
