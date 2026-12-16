@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { PartyInput, createParty, listQueue } from "@/lib/pilot/store";
+import { serializePilotGuest } from "@/lib/guest-contract";
 import {
   pilotStaff,
   pilotOrigin,
@@ -20,7 +21,7 @@ export async function GET() {
           await publishPilotCalls();
         } catch {}
       });
-      return Response.json(parties, { headers: privateHeaders });
+      return Response.json(parties.map((party) => serializePilotGuest(party)), { headers: privateHeaders });
     } catch (error) {
       const errorCode =
         typeof error === "object" && error !== null && "code" in error
