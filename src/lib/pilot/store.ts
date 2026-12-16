@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getPostgres } from "@/lib/postgres-db";
 import { queuePilotBookingMessage } from "@/lib/pilot/booking-messages";
+import { serializePilotGuest } from "@/lib/guest-contract";
 
 export const PartyInput = z
   .object({
@@ -206,7 +207,7 @@ export async function observeOptInReplies() {
 export async function listQueue() {
   await finalizePendingExits();
   await observeOptInReplies();
-  return getPostgres()`SELECT clock_timestamp() AS server_now,p.id,p.name,p.phone,p.party_size,p.preference,p.source,p.status,p.joined_at,
+  const rows = await getPostgres()`SELECT clock_timestamp() AS server_now,p.id,p.name,p.phone,p.party_size,p.preference,p.source,p.status,p.joined_at,
  p.called_at,p.special_requests,p.whatsapp_consent_at IS NOT NULL AS whatsapp_consent,p.pending_exit_kind,p.pending_exit_at,p.pending_exit_token,
  p.phone_call_taps,p.informed_via,p.whatsapp_inbound_after_opt_in_at,m.status AS message_status,m.last_error AS message_error,
  CASE WHEN p.whatsapp_consent_at IS NULL OR (NOT ${usesKapso()} AND pref.opted_out_at >= p.whatsapp_consent_at) THEN 'not_subscribed'
@@ -216,6 +217,7 @@ export async function listQueue() {
  LEFT JOIN public.whatsapp_contact_preferences pref ON pref.phone='2'||p.phone
  LEFT JOIN LATERAL (SELECT status,last_error FROM public.pilot_ready_messages WHERE party_id=p.id ORDER BY created_at DESC,id DESC LIMIT 1) m ON TRUE
  WHERE p.status IN ('waiting','called') ORDER BY p.joined_at,p.id`;
+  return rows.map((row) => serializePilotGuest(row));
 }
 export async function partyStatus(token: string) {
   await finalizePendingExits();
