@@ -46,7 +46,7 @@ Shared concepts must retain their semantics even while physical names differ.
 - `status`: preserve edition-specific terminal-state semantics. In particular, Pilot `left` must not be silently converted to Advanced `cancelled` or `no_show`.
 - Tracking tokens are 32 random bytes, represented as 64 lowercase hexadecimal characters to the client. Persist only the SHA-256 hex digest; never persist the raw token.
 - `special_requests`: non-null text with an empty-string default. Align application validation separately; Pilot currently caps input at 250 characters while Advanced does not impose the same cap.
-- Target timestamp type for new shared timestamps is `timestamptz). Conversion of Advanced's existing text `created_at` and `updated_at` requires a data audit and explicit timezone interpretation before migration.
+- Target timestamp type for new shared timestamps is `timestamptz`. Conversion of Advanced's existing text `created_at` and `updated_at` requires a data audit and explicit timezone interpretation before migration.
 
 ## Edition-specific extensions
 
@@ -85,7 +85,7 @@ Keep these concepts in the Pilot extension:
 ## Staged migration policy
 
 1. **Baseline:** record the live schema and protect it with read-only compatibility tests.
-2. **Application compatibility:** introduce one logical application model/mapper that can read and write each edition's existing physical names. Keep public API shapes stable.
+2. **Application compatibility:** Advanced already uses the canonical names for the shared guest fields. Pilot now maps its physical aliases (`preference`, `tracking_hash`, `joined_at`) into the canonical application shape in its store, then serializes back to the established Pilot API names at the queue and public-status route boundaries. Keep public API shapes stable.
 3. **Canonical database migration:** on isolated database branches, add/backfill canonical columns or perform carefully staged renames. Use dual-read/dual-write only where needed, with explicit rollback behavior.
 4. **Verification:** run schema checks and workflow tests for creation, duplicate handling, queue transitions, tracking, WhatsApp consent, seating, exports, and dependent records.
 5. **Cutover:** only after both editions pass, switch application mappings and remove legacy columns in a later separately approved migration.
