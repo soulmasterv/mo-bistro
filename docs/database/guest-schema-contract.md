@@ -85,10 +85,10 @@ Keep these concepts in the Pilot extension:
 ## Staged migration policy
 
 1. **Baseline:** record the live schema and protect it with read-only compatibility tests.
-2. **Application compatibility:** Advanced already uses the canonical names for the shared guest fields. Pilot now maps its physical aliases (`preference`, `tracking_hash`, `joined_at`) into the canonical application shape in its store, then serializes back to the established Pilot API names at the queue and public-status route boundaries. Keep public API shapes stable.
-3. **Canonical database migration:** on isolated database branches, add/backfill canonical columns or perform carefully staged renames. Use dual-read/dual-write only where needed, with explicit rollback behavior.
-4. **Verification:** run schema checks and workflow tests for creation, duplicate handling, queue transitions, tracking, WhatsApp consent, seating, exports, and dependent records.
-5. **Cutover:** only after both editions pass, switch application mappings and remove legacy columns in a later separately approved migration.
+2. **Application compatibility:** Advanced already uses canonical names. Pilot application code on this feature branch now reads and writes the canonical physical names, while queue/status/export serializers preserve the established Pilot API and CSV names. The live Pilot database still has the legacy physical names until the migration below is separately applied; therefore this application branch must not be merged or deployed before that cutover.
+3. **Canonical database migration:** `migrations/20261217_pilot_guest_canonical_columns.sql` contains the guarded transactional rename for the three Pilot columns. It is a prepared script only; it has not been applied to Development, Preview, or Production. The rename was exercised successfully on the isolated Neon child branch `guest-contract-canonical-test`; the live Development branch remains unchanged.
+4. **Verification:** before live application, back up and snapshot the target branch, confirm the three legacy columns and absence of canonical columns, apply the script in a controlled window, then verify row counts, data values, constraints, indexes, inbound foreign keys, and dependent views/functions. Run the live schema contract test and full Pilot workflow tests against the target.
+5. **Cutover:** deploy/merge only after the live Pilot schema matches the canonical application expectation and Advanced/Pilot integration checks pass. Retain the legacy API and CSV serializers; physical legacy columns are renamed, not copied or dropped.
 
 ## Migration ledger requirement
 
