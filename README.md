@@ -1,5 +1,7 @@
 # Mo Bistro
 
+> Project pause record: see [PROJECT-PAUSED.md](PROJECT-PAUSED.md) for the 2026-12-21 hibernation status, preservation warnings, and resume procedure. Hibernation is not certified complete until the unchecked backup and local Git checks are resolved.
+
 A single-restaurant waitlist and seating website: guest registration/tracking, Reception, Waiter, Management, Indoor/Outdoor inventory and optional WhatsApp notifications.
 
 ## Source and environments
